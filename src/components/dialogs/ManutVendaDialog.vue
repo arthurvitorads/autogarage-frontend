@@ -347,9 +347,7 @@ watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, 
   >
     <div v-if="numeroOrdem || vendaAtual" class="flex flex-wrap gap-x-5 gap-y-1 text-sm">
       <span v-if="numeroOrdem"><b>O.S.</b> #{{ String(numeroOrdem).padStart(6, '0') }}</span>
-      <span v-if="vendaAtual"
-        ><b>Venda</b> #{{ vendaAtual.cn_venda }}</span
-      >
+      <span v-if="vendaAtual"><b>Venda</b> #{{ vendaAtual.cn_venda }}</span>
       <span v-if="vendaAtual"
         ><b>Status</b>
         {{ statusVenda.find(({ value }) => value === vendaAtual?.ca_status)?.label }}</span
