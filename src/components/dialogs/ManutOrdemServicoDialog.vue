@@ -418,7 +418,7 @@ async function onSubmit(values: IFormOrdemServico) {
       an_placa: normalizePlate(values.an_placa),
       an_marca: values.an_marca.trim(),
       an_modelo: values.an_modelo.trim(),
-      nu_ano: values.nu_ano,
+      nm_ano: values.nm_ano,
       an_cor: values.an_cor.trim(),
       qt_quilometragem: values.qt_quilometragem,
       an_solicitacao: values.an_solicitacao.trim(),
@@ -474,7 +474,7 @@ watch(
         an_placa: mascararPlaca(order.an_placa),
         an_marca: order.an_marca,
         an_modelo: order.an_modelo,
-        nu_ano: order.nu_ano,
+        nm_ano: order.nm_ano,
         an_cor: order.an_cor,
         qt_quilometragem: order.qt_quilometragem,
         an_solicitacao: order.an_solicitacao,
@@ -799,14 +799,14 @@ watch(
           </FieldForm>
           <FieldForm
             class="m-[4px] col-span-12 sm:col-span-4"
-            name="nu_ano"
+            name="nm_ano"
             v-slot="{ invalid, field }"
           >
             <FloatLabel variant="on">
               <InputNumber
                 :disabled="!podeEditar"
-                inputId="ManutOrdemServicoDialog-nu_ano"
-                v-model="formData.nu_ano"
+                inputId="ManutOrdemServicoDialog-nm_ano"
+                v-model="formData.nm_ano"
                 :name="field"
                 :invalid="invalid"
                 :min="1900"
@@ -814,7 +814,7 @@ watch(
                 :useGrouping="false"
                 fluid
               />
-              <label for="ManutOrdemServicoDialog-nu_ano">Ano</label>
+              <label for="ManutOrdemServicoDialog-nm_ano">Ano</label>
             </FloatLabel>
           </FieldForm>
           <FieldForm class="m-[4px] col-span-12 sm:col-span-4" name="an_cor" v-slot="{ field }">

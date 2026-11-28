@@ -385,7 +385,7 @@ usePageLoad(async () => {
       >
         <div class="flex flex-wrap items-start justify-between gap-2">
           <span class="text-sm font-semibold text-surface-500"
-            >O.S. #{{ String(order.nu_numero).padStart(6, '0') }}</span
+            >O.S. #{{ String(order.nm_numero).padStart(6, '0') }}</span
           >
           <span
             class="max-w-full rounded-full px-3 py-1 text-xs font-semibold break-words"

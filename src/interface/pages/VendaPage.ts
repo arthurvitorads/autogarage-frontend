@@ -47,7 +47,7 @@ export interface IManutVenda extends IAjustesVenda {
 export interface ITimeReport {
   cn_item: string
   cn_ordem: string
-  nu_ordem: number
+  nm_ordem: number
   an_descr: string
   an_cliente: string
   an_responsavel: string

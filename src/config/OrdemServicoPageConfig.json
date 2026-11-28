@@ -58,7 +58,7 @@
   "dataKey": "cn_ordem",
   "columns": [
     {
-      "field": "nu_numero",
+      "field": "nm_numero",
       "header": "O.S.",
       "align": "right",
       "width": 72

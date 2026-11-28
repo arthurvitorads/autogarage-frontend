@@ -69,7 +69,7 @@ async function onSubmit(values: IFormCategoriaProduto) {
   setLoading(true)
   try {
     const saved = await catalogStore.saveProductCategory({
-      cn_categoria_produto: selectedCategory.value?.cn_categoria_produto,
+      cn_categ_prod: selectedCategory.value?.cn_categ_prod,
       an_descr: description,
     })
     handleCategoria(saved)
@@ -129,18 +129,18 @@ watch(
           <div class="m-[4px] col-span-12 sm:col-span-3">
             <FloatLabel variant="on" class="min-w-0 flex-1">
               <InputText
-                id="CategoriaProdutoDialog-cn_categoria_produto"
+                id="CategoriaProdutoDialog-cn_categ_prod"
                 :modelValue="
-                  selectedCategory?.cn_categoria_produto == null
+                  selectedCategory?.cn_categ_prod == null
                     ? ''
-                    : String(selectedCategory?.cn_categoria_produto)
+                    : String(selectedCategory?.cn_categ_prod)
                 "
                 readonly
                 fluid
                 @keydown.delete.prevent="clearCode"
                 @keydown.backspace.prevent="clearCode"
               />
-              <label for="CategoriaProdutoDialog-cn_categoria_produto">Código</label>
+              <label for="CategoriaProdutoDialog-cn_categ_prod">Código</label>
             </FloatLabel>
           </div>
           <FieldForm
@@ -185,7 +185,7 @@ watch(
         </template>
       </Column>
       <Column
-        field="cn_categoria_produto"
+        field="cn_categ_prod"
         header="Código"
         style="width: 72px"
         bodyStyle="text-align: right"

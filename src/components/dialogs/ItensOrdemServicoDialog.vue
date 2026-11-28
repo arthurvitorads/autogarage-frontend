@@ -104,7 +104,7 @@ async function acaoItem({ action, data }: { action: string; data: TItemOrdemServ
       >
         <div>
           <p class="font-semibold">
-            O.S. #{{ String(order.nu_numero).padStart(6, '0') }} · {{ order.an_cliente }}
+            O.S. #{{ String(order.nm_numero).padStart(6, '0') }} · {{ order.an_cliente }}
           </p>
           <p class="text-sm text-surface-600">
             {{ mascararPlaca(order.an_placa) }} · {{ getStatusOrdem(order.ca_status).label }}

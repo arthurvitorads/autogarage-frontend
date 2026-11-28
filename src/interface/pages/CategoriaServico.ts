@@ -3,11 +3,11 @@ export interface IFormCategoriaServico {
 }
 
 export interface IManutCategoriaServico extends IFormCategoriaServico {
-  cn_categoria_servico?: number
+  cn_categ_serv?: number
 }
 
 export interface ICadCategoriaServico extends IFormCategoriaServico {
-  cn_categoria_servico: number
+  cn_categ_serv: number
   dt_inc: string
   dt_alt: string
 }

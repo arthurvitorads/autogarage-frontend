@@ -12,7 +12,7 @@ export class ServiceOrderModel {
       an_placa: '',
       an_marca: '',
       an_modelo: '',
-      nu_ano: null,
+      nm_ano: null,
       an_cor: '',
       qt_quilometragem: null,
       an_solicitacao: '',

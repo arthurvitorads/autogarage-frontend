@@ -55,7 +55,7 @@ const gravando = ref(false)
 const editavel = computed(
   () => !props.readOnly && (!vendaAtual.value || vendaAtual.value.ca_status === 'ABERTA'),
 )
-const numeroOrdem = computed(() => vendaAtual.value?.nu_ordem ?? props.order?.nu_numero)
+const numeroOrdem = computed(() => vendaAtual.value?.nm_ordem ?? props.order?.nm_numero)
 const tipoItem = [
   { label: 'Produto', value: 'PROD' },
   { label: 'Serviço', value: 'SERV' },
@@ -348,7 +348,7 @@ watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, 
     <div v-if="numeroOrdem || vendaAtual" class="flex flex-wrap gap-x-5 gap-y-1 text-sm">
       <span v-if="numeroOrdem"><b>O.S.</b> #{{ String(numeroOrdem).padStart(6, '0') }}</span>
       <span v-if="vendaAtual"
-        ><b>Venda</b> #{{ String(vendaAtual.nu_numero).padStart(6, '0') }}</span
+        ><b>Venda</b> #{{ vendaAtual.cn_venda }}</span
       >
       <span v-if="vendaAtual"
         ><b>Status</b>

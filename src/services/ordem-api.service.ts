@@ -45,17 +45,17 @@ export function gravarMarcaVeiculo(dados: { cn_marca_veiculo?: number; an_descr:
 }
 
 export function gravarModeloVeiculo(dados: {
-  cn_modelo_veiculo?: number
+  cn_mod_veiculo?: number
   cn_marca_veiculo: number
   an_descr: string
 }) {
-  return apiRequest<{ cn_modelo_veiculo: number }>('/modelosVeiculos/manut', dados)
+  return apiRequest<{ cn_mod_veiculo: number }>('/modelosVeiculos/manut', dados)
 }
 
 export function lookupOrderPlate(plate: string) {
   return apiRequest<Pick<
     IServiceOrderVehicle,
-    'an_marca' | 'an_modelo' | 'nu_ano' | 'an_cor'
+    'an_marca' | 'an_modelo' | 'nm_ano' | 'an_cor'
   > | null>('/ordensServico/consultar-placa', { an_placa: plate })
 }
 

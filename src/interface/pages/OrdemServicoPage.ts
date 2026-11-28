@@ -30,7 +30,7 @@ export interface IServiceOrderVehicle {
   an_placa: string
   an_marca: string
   an_modelo: string
-  nu_ano: number | null
+  nm_ano: number | null
   an_cor: string
   qt_quilometragem: number | null
 }
@@ -77,7 +77,7 @@ export interface IServiceOrderEmployee {
 }
 
 export interface IModeloVeiculo {
-  cn_modelo_veiculo: number
+  cn_mod_veiculo: number
   an_descr: string
 }
 

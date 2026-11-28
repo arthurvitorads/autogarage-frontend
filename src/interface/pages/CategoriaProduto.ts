@@ -3,11 +3,11 @@ export interface IFormCategoriaProduto {
 }
 
 export interface IManutCategoriaProduto extends IFormCategoriaProduto {
-  cn_categoria_produto?: number
+  cn_categ_prod?: number
 }
 
 export interface ICadCategoriaProduto extends IFormCategoriaProduto {
-  cn_categoria_produto: number
+  cn_categ_prod: number
   dt_inc: string
   dt_alt: string
 }

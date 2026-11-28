@@ -149,8 +149,8 @@ async function acaoGrid({ action, data }: { action: string; data: IAdmVenda }) {
               :severity="statusVenda.find(({ value }) => value === data.ca_status)?.severity"
             />
           </template>
-          <template #cell-nu_ordem="{ data }">
-            {{ data.nu_ordem === null ? '' : String(data.nu_ordem).padStart(6, '0') }}
+          <template #cell-nm_ordem="{ data }">
+            {{ data.nm_ordem === null ? '' : String(data.nm_ordem).padStart(6, '0') }}
           </template>
           <template #cell-dt_inc="{ data }">{{ formatDateTime(data.dt_inc) }}</template>
           <template #cell-dt_faturamento="{ data }">{{

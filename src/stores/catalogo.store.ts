@@ -51,7 +51,7 @@ export const useCatalogoStore = defineStore('catalogo', () => {
     const { dados } = await requestSaveProductCategory(values)
     if (version === sessionVersion) {
       const index = productCategoryList.value.findIndex(
-        (record) => record.cn_categoria_produto === dados.cn_categoria_produto,
+        (record) => record.cn_categ_prod === dados.cn_categ_prod,
       )
       if (index === -1) productCategoryList.value.push(dados)
       else productCategoryList.value[index] = dados
@@ -70,7 +70,7 @@ export const useCatalogoStore = defineStore('catalogo', () => {
     const { dados } = await requestSaveServiceCategory(values)
     if (version === sessionVersion) {
       const index = serviceCategoryList.value.findIndex(
-        (record) => record.cn_categoria_servico === dados.cn_categoria_servico,
+        (record) => record.cn_categ_serv === dados.cn_categ_serv,
       )
       if (index === -1) serviceCategoryList.value.push(dados)
       else serviceCategoryList.value[index] = dados

@@ -26,7 +26,7 @@ export interface IAdmOrdemServico extends IManutOrdemServico {
   dt_finalizacao: string | null
   dt_cancelamento: string | null
   cn_ordem: TServiceOrderCode
-  nu_numero: number
+  nm_numero: number
   an_cliente: string
   itens: TItemOrdemServico[]
 }
@@ -90,10 +90,9 @@ export interface IItemVenda {
 
 export interface IAdmVenda {
   cn_venda: string
-  nu_numero: number
   cn_pessoa: string
   cn_ordem: string | null
-  nu_ordem: number | null
+  nm_ordem: number | null
   ca_status: 'ABERTA' | 'CANCELADA' | 'FATURADA'
   an_cliente: string
   ca_documento: string

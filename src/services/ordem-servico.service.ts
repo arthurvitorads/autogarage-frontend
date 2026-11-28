@@ -18,8 +18,8 @@ export function filtrarOrdensServico(
       (ordem) =>
         !termo ||
         [
-          String(ordem.nu_numero),
-          String(ordem.nu_numero).padStart(6, '0'),
+          String(ordem.nm_numero),
+          String(ordem.nm_numero).padStart(6, '0'),
           ordem.an_cliente,
           ordem.an_placa,
           ordem.an_marca,
@@ -28,7 +28,7 @@ export function filtrarOrdensServico(
         (!!placa && ordem.an_placa.includes(placa)),
     )
     .slice()
-    .sort((primeira, segunda) => segunda.nu_numero - primeira.nu_numero)
+    .sort((primeira, segunda) => segunda.nm_numero - primeira.nm_numero)
 }
 
 export function isPrecoOrdemValido(value: number | null): value is number {
@@ -108,12 +108,12 @@ export function validarDadosOrdem(values: IFormOrdemServico): TGenericData {
   if (!placaValida(values.an_placa)) errors.an_placa = 'Informe uma placa válida.'
 
   if (
-    values.nu_ano !== null &&
-    (!Number.isInteger(values.nu_ano) ||
-      values.nu_ano < 1900 ||
-      values.nu_ano > new Date().getFullYear() + 1)
+    values.nm_ano !== null &&
+    (!Number.isInteger(values.nm_ano) ||
+      values.nm_ano < 1900 ||
+      values.nm_ano > new Date().getFullYear() + 1)
   )
-    errors.nu_ano = 'Informe um ano válido.'
+    errors.nm_ano = 'Informe um ano válido.'
 
   if (
     values.qt_quilometragem !== null &&

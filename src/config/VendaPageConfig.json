@@ -1,9 +1,9 @@
 {
   "dataKey": "cn_venda",
   "columns": [
-    { "field": "nu_numero", "header": "Código", "align": "right", "width": 72 },
+    { "field": "cn_venda", "header": "Código", "align": "right", "width": 72 },
     { "field": "an_cliente", "header": "Cliente", "width": 165 },
-    { "field": "nu_ordem", "header": "Nº O.S.", "width": 90, "align": "end" },
+    { "field": "nm_ordem", "header": "Nº O.S.", "width": 90, "align": "end" },
     { "field": "ca_status", "header": "Status", "width": 110 },
     { "field": "vl_total", "header": "Total", "width": 115, "align": "end" },
     { "field": "dt_inc", "header": "Dt. inc.", "width": 155 },

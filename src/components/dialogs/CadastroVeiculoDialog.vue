@@ -57,7 +57,7 @@ const registros = computed<IRegistroVeiculo[]>(() =>
   catalogo.value.flatMap((marca) =>
     cadastroModelo.value
       ? marca.modelos.map((modelo) => ({
-          codigo: modelo.cn_modelo_veiculo,
+          codigo: modelo.cn_mod_veiculo,
           cn_marca_veiculo: marca.cn_marca_veiculo,
           an_descr: modelo.an_descr,
           an_marca: marca.an_marca,
@@ -92,11 +92,11 @@ async function gravar(values: IFormCadastroVeiculo) {
     if (cadastroModelo.value) {
       if (cn_marca_veiculo === null) return
       const { dados } = await gravarModeloVeiculo({
-        cn_modelo_veiculo: codigo.value ?? undefined,
+        cn_mod_veiculo: codigo.value ?? undefined,
         cn_marca_veiculo,
         an_descr,
       })
-      codigo.value = dados.cn_modelo_veiculo
+      codigo.value = dados.cn_mod_veiculo
     } else {
       const { dados } = await gravarMarcaVeiculo({
         cn_marca_veiculo: codigo.value ?? undefined,
