@@ -57,3 +57,23 @@ input {
 .grid-page .p-datatable-paginator-bottom {
   flex-shrink: 0;
 }
+
+.p-datatable .p-datatable-empty-message > td {
+  border: 0 !important;
+  padding: 0 !important;
+}
+
+.grid-empty-message {
+  margin-top: 10px;
+  text-align: center;
+}
+
+.p-datatable-table-container:has(.p-datatable-empty-message) {
+  container-type: inline-size;
+}
+
+.p-datatable-empty-message .grid-empty-message {
+  position: sticky;
+  left: 0;
+  width: 100cqi;
+}

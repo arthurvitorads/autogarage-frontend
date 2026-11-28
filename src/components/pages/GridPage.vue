@@ -1,6 +1,7 @@
 <script setup lang="ts" generic="TRow extends object">
 import { computed, ref, shallowRef, useId } from 'vue'
 import DataTable, { type DataTablePageEvent } from 'primevue/datatable'
+import GridEmptyMessage from '@/components/pages/GridEmptyMessage.vue'
 import Column from 'primevue/column'
 import Button from 'primevue/button'
 import Menu from 'primevue/menu'
@@ -142,6 +143,7 @@ defineExpose({ loadGrid, loading, rows, total })
     currentPageReportTemplate="Total: {totalRecords}"
     @page="changePage"
   >
+    <template #empty><GridEmptyMessage v-if="!loading" /></template>
     <template v-if="$slots.header" #header><slot name="header" /></template>
     <template v-if="$slots.groupheader" #groupheader="{ data }">
       <slot name="groupheader" :data="data" />

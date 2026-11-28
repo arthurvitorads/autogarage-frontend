@@ -9,6 +9,7 @@ import { storeToRefs } from 'pinia'
 
 import InputText from 'primevue/inputtext'
 import DataTable from 'primevue/datatable'
+import GridEmptyMessage from '@/components/pages/GridEmptyMessage.vue'
 import Column from 'primevue/column'
 import Button from 'primevue/button'
 
@@ -216,6 +217,7 @@ watch(
       scrollHeight="flex"
       class="mt-4 min-h-24 flex-1"
     >
+      <template #empty><GridEmptyMessage v-if="!loadingGrid" /></template>
       <Column v-if="canWrite('CADASTROS')" header="Ações">
         <template #body="{ data }">
           <Button

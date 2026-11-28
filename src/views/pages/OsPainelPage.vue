@@ -9,6 +9,7 @@ import { useRouter } from 'vue-router'
 import MultiSelect from 'primevue/multiselect'
 import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
+import GridEmptyMessage from '@/components/pages/GridEmptyMessage.vue'
 import FiltroData from '@/components/field/FiltroData.vue'
 import { currentMonthDates, dateInterval } from '@/services/date-range.service'
 import MovimentarOrdemServicoDialog from '@/components/dialogs/MovimentarOrdemServicoDialog.vue'
@@ -457,6 +458,7 @@ usePageLoad(async () => {
           />
         </div>
       </article>
+      <GridEmptyMessage v-if="!loadingGrid && !orders.length" class="col-span-full" />
     </div>
     <Paginator
       v-if="total > limit"

@@ -4,6 +4,7 @@ import { computed, ref, watch } from 'vue'
 import Button from 'primevue/button'
 import Column from 'primevue/column'
 import DataTable from 'primevue/datatable'
+import GridEmptyMessage from '@/components/pages/GridEmptyMessage.vue'
 import Dialog from 'primevue/dialog'
 import FloatLabel from 'primevue/floatlabel'
 import InputText from 'primevue/inputtext'
@@ -220,6 +221,7 @@ watch(
       scrollHeight="flex"
       class="mt-4 min-h-24 flex-1"
     >
+      <template #empty><GridEmptyMessage v-if="!carregando" /></template>
       <Column v-if="canWrite('CADASTROS')" header="Ações">
         <template #body="{ data }">
           <Button
