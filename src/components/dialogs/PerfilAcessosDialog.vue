@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useConfirmacao } from '@/composables/useConfirmacao'
 import type { IProfileAccessDialogProps } from '@/interface/pages/PerfilPage'
 import { computed, reactive, ref, watch } from 'vue'
 import type { IFormPageRef, TGenericData } from '@/interface/util'
@@ -69,9 +70,13 @@ async function load() {
   }
 }
 
+const confirmar = useConfirmacao()
+
 async function save(values: TModuleAccess) {
   const id = props.profile?.cn_perfil
   if (id == null || !loaded.value || saving.value || !utilStore.canWrite('ADMINISTRACAO')) return
+
+  if (!(await confirmar())) return
 
   saving.value = true
   try {

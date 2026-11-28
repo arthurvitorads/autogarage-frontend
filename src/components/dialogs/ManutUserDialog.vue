@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useConfirmacao } from '@/composables/useConfirmacao'
 import FloatLabel from 'primevue/floatlabel'
 import { UserModel } from '@/models/user.model'
 import type { IFormPageRef } from '@/interface/util'
@@ -45,7 +46,11 @@ const isEditing = computed(() => !!props.user)
 
 const formData = reactive<IFormUsuario>(UserModel.createForm())
 
+const confirmar = useConfirmacao()
+
 async function onSubmit(values: IFormUsuario) {
+  if (!(await confirmar())) return
+
   setLoading(true)
 
   try {

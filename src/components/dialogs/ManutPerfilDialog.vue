@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useConfirmacao } from '@/composables/useConfirmacao'
 import type { IManutPerfilDialogProps } from '@/interface/pages/PerfilPage'
 import FloatLabel from 'primevue/floatlabel'
 import { ProfileModel } from '@/models/profile.model'
@@ -38,7 +39,11 @@ const isEditing = computed(() => !!props.profile)
 
 const formData = reactive<IFormPerfil>(ProfileModel.createForm())
 
+const confirmar = useConfirmacao()
+
 async function onSubmit(values: IFormPerfil) {
+  if (!(await confirmar())) return
+
   setLoading(true)
 
   try {
