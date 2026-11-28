@@ -7,6 +7,7 @@ defineProps<{
   images: readonly IServiceOrderEvidenceInput[]
   removableFrom?: number
   compact?: boolean
+  editable?: boolean
 }>()
 const emit = defineEmits<{
   remove: [index: number]
@@ -40,7 +41,7 @@ const emit = defineEmits<{
           {{ image.an_nome }}
         </span>
         <Button
-          v-if="compact"
+          v-if="compact && editable"
           type="button"
           icon="pi pi-pencil"
           size="small"

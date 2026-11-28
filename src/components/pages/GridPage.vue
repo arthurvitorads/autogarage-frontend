@@ -28,16 +28,20 @@ const props = defineProps<{
   }>
   items?: TRow[]
   tableMinWidth?: string
+  scrollHeight?: string
   isActionVisible?: (action: string, row: TRow) => boolean
   isActionDisabled?: (action: string, row: TRow) => boolean
+  isActionLoading?: (row: TRow) => boolean
   dataKey: string
   columns: { field: string; header: string; width?: number; minWidth?: string; align?: string }[]
   actions?: { action: string; label: string; icon: string; severity?: string }[]
   actionHeader?: string
+  actionOutlined?: boolean
   pageSize?: number
 }>()
 
 defineSlots<{
+  header?: () => unknown
   groupheader?: (props: { data: TRow }) => unknown
   [name: `cell-${string}`]: (props: { data: TRow }) => unknown
 }>()
@@ -127,7 +131,7 @@ defineExpose({ loadGrid, loading, rows, total })
     size="small"
     stripedRows
     scrollable
-    :scrollHeight="fetchPage ? 'flex' : undefined"
+    :scrollHeight="scrollHeight ?? (fetchPage ? 'flex' : undefined)"
     :tableStyle="{ minWidth: tableMinWidth ?? '50rem' }"
     :lazy="!!fetchPage"
     :paginator="!!fetchPage"
@@ -138,6 +142,7 @@ defineExpose({ loadGrid, loading, rows, total })
     currentPageReportTemplate="Total: {totalRecords}"
     @page="changePage"
   >
+    <template v-if="$slots.header" #header><slot name="header" /></template>
     <template v-if="$slots.groupheader" #groupheader="{ data }">
       <slot name="groupheader" :data="data" />
     </template>
@@ -155,10 +160,13 @@ defineExpose({ loadGrid, loading, rows, total })
           aria-label="Ações"
           aria-haspopup="menu"
           :aria-controls="actionMenuId"
+          :loading="isActionLoading?.(data)"
           :disabled="loading"
           severity="secondary"
-          text
-          @click="openActions($event, data)"
+          :text="!actionOutlined"
+          :outlined="actionOutlined"
+          :class="{ 'cursor-pointer': actionOutlined }"
+          @click.stop="openActions($event, data)"
         />
       </template>
     </Column>

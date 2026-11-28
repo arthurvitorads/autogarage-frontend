@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { TItemOrdemServico } from '@/interface/tables'
 import type { IServiceOrderItemDialogProps } from '@/interface/pages/OrdemServicoPage'
+import CampoValor from '@/components/field/CampoValor.vue'
 import FloatLabel from 'primevue/floatlabel'
 import { ServiceOrderItemModel } from '@/models/service-order-item.model'
 import type { IFormPageRef } from '@/interface/util'
-import { useConfirmacao as useConfirmation } from '@/composables/useConfirmacao'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 
 import Fieldset from 'primevue/fieldset'
@@ -47,14 +47,15 @@ const emit = defineEmits<{
 
 const catalog = ref<Awaited<ReturnType<typeof getCatalogItemOptions>>['dados'] | null>(null)
 const loadingOptions = ref(false)
-const { saveItem } = useServiceOrderStore()
+const ordemStore = useServiceOrderStore()
+const { saveItem } = ordemStore
 const { normalizeError, setLoading } = useUtilStore()
 const { loading } = storeToRefs(useUtilStore())
-const { showSuccess, showError } = useAppToast()
-const confirmAction = useConfirmation()
+const { showSuccess, showError, showWarn } = useAppToast()
 const formErrors = ref<TGenericData>({})
 const formKey = ref(0)
 const formRef = ref<IFormPageRef | null>(null)
+const codigoProduto = ref('')
 const itemTypes = [
   { label: 'Produto', value: 'PRODUTO' },
   { label: 'Serviço', value: 'SERVICO' },
@@ -72,6 +73,12 @@ const referenceField = computed(() =>
 const selectedReference = computed(() =>
   options.value.find((item) => item[referenceField.value] === formData[referenceField.value]),
 )
+const produtoNaOrdem = computed(() => {
+  if (props.item || formData.ca_tipo !== 'PRODUTO' || formData.cn_produto === null) return
+  return ordemStore.ordens
+    .find((ordem) => String(ordem.cn_ordem) === String(props.orderCode))
+    ?.itens.find((item) => item.ca_tipo === 'PRODUTO' && item.cn_produto === formData.cn_produto)
+})
 const totalItem = computed(() => {
   if (formData.qt_quantidade === null || formData.vl_unitario === null) return null
 
@@ -83,14 +90,39 @@ const totalItem = computed(() => {
 })
 
 function changeType() {
+  codigoProduto.value = ''
   formData.cn_produto = null
   formData.cn_servico = null
   formData.vl_unitario = 0
   formErrors.value = {}
 }
 
+function focarCodigoProduto() {
+  const input = document.querySelector<HTMLInputElement>('#ItemOrdemServicoDialog-codigo-produto')
+  input?.focus()
+  input?.select()
+}
+
+function selecionarProdutoPorCodigo() {
+  const codigo = codigoProduto.value.trim().toUpperCase()
+  if (!codigo || loading.value || loadingOptions.value) return
+
+  const produtos = catalog.value?.produtos ?? []
+  const produto =
+    produtos.find((item) => item.an_referencia?.trim().toUpperCase() === codigo) ??
+    produtos.find((item) => String(item.cn_produto) === codigo)
+  if (produto?.cn_produto === undefined) {
+    showWarn('Registro não localizado')
+    focarCodigoProduto()
+    return
+  }
+
+  formData.cn_produto = produto.cn_produto
+  loadPrice()
+}
+
 function loadPrice() {
-  formData.vl_unitario = selectedReference.value?.vl_preco ?? 0
+  formData.vl_unitario = produtoNaOrdem.value?.vl_unitario ?? selectedReference.value?.vl_preco ?? 0
   delete formErrors.value[referenceField.value]
   delete formErrors.value.vl_unitario
 }
@@ -124,7 +156,7 @@ function validateForm(values: IFormItemOrdemServico) {
 }
 
 async function onSubmit(values: IFormItemOrdemServico) {
-  if (!(await confirmAction())) return
+  if (loading.value) return
 
   setLoading(true)
 
@@ -154,11 +186,20 @@ async function onSubmit(values: IFormItemOrdemServico) {
     await saveItem(data)
     emit('saved')
     showSuccess('Processo realizado com sucesso.')
-    emit('update:visible', false)
+    if (!props.item && values.ca_tipo === 'PRODUTO') {
+      Object.assign(formData, ServiceOrderItemModel.createForm('PRODUTO'))
+      codigoProduto.value = ''
+      formErrors.value = {}
+      formKey.value++
+    } else {
+      emit('update:visible', false)
+    }
   } catch (error) {
     showError(normalizeError(error))
   } finally {
     setLoading(false)
+    await nextTick()
+    if (props.visible && !props.item && formData.ca_tipo === 'PRODUTO') focarCodigoProduto()
   }
 }
 
@@ -168,6 +209,7 @@ watch(
     if (!visible) return
 
     const item = props.item
+    codigoProduto.value = ''
 
     Object.assign(formData, ServiceOrderItemModel.createForm(props.itemType ?? 'PRODUTO'))
     if (item) {
@@ -189,6 +231,8 @@ watch(
       showError(normalizeError(error))
     } finally {
       loadingOptions.value = false
+      await nextTick()
+      if (props.visible && !props.item && formData.ca_tipo === 'PRODUTO') focarCodigoProduto()
     }
   },
   { immediate: true },
@@ -226,8 +270,22 @@ watch(
               @change="changeType"
             />
           </FieldForm>
+          <div v-if="formData.ca_tipo === 'PRODUTO'" class="m-[4px] col-span-12 sm:col-span-3">
+            <FloatLabel variant="on">
+              <InputText
+                id="ItemOrdemServicoDialog-codigo-produto"
+                v-model="codigoProduto"
+                autocomplete="off"
+                :disabled="loading || loadingOptions"
+                fluid
+                @keydown.enter.prevent.stop="selecionarProdutoPorCodigo"
+              />
+              <label for="ItemOrdemServicoDialog-codigo-produto">Código do produto</label>
+            </FloatLabel>
+          </div>
           <FieldForm
-            class="m-[4px] col-span-12 sm:col-span-9"
+            class="m-[4px] col-span-12"
+            :class="formData.ca_tipo === 'PRODUTO' ? 'sm:col-span-6' : 'sm:col-span-9'"
             :name="referenceField"
             v-slot="{ invalid, field }"
           >
@@ -287,16 +345,12 @@ watch(
             v-slot="{ invalid, field }"
           >
             <FloatLabel variant="on">
-              <InputNumber
-                inputId="ItemOrdemServicoDialog-vl_unitario"
+              <CampoValor
+                id="ItemOrdemServicoDialog-vl_unitario"
                 v-model="formData.vl_unitario"
+                :readonly="!!produtoNaOrdem"
                 :name="field"
                 :invalid="invalid"
-                :min="0"
-                :max="999999999.99"
-                mode="currency"
-                currency="BRL"
-                locale="pt-BR"
                 fluid
               />
               <label for="ItemOrdemServicoDialog-vl_unitario">Preço unitário</label>

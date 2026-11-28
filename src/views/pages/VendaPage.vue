@@ -2,111 +2,169 @@
 import type { IAdmVenda } from '@/interface/tables'
 import { ref, watch, useTemplateRef } from 'vue'
 import { useRoute } from 'vue-router'
-
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
-
+import Select from 'primevue/select'
+import Tag from 'primevue/tag'
 import GridPage from '@/components/pages/GridPage.vue'
 import ManutVendaDialog from '@/components/dialogs/ManutVendaDialog.vue'
-import DetalhesVendaDialog from '@/components/dialogs/DetalhesVendaDialog.vue'
-
+import { useConfirmacao } from '@/composables/useConfirmacao'
 import { usePageLoad } from '@/composables/usePageLoad'
-import { getSalesPage, getSale } from '@/services/faturamento.service'
+import { getSalesPage, getSale, movimentarVenda, statusVenda } from '@/services/faturamento.service'
 import { useAppToast } from '@/services/toast.service'
-import { formatCurrencyOrdem as formatOrderCurrency } from '@/services/ordem-servico.service'
+import { formatCurrencyOrdem } from '@/services/ordem-servico.service'
 import { formatDateTime } from '@/services/util.service'
-
 import { useUtilStore } from '@/stores/util.store'
-
-import VendaPageConfig from '@/config/VendaPageConfig.json'
+import config from '@/config/VendaPageConfig.json'
 
 const route = useRoute()
 const grid = useTemplateRef('grid')
 const filter = ref('')
+const status = ref<IAdmVenda['ca_status'] | null>(null)
+const statusAplicado = ref<IAdmVenda['ca_status'] | null>(null)
 const manutSaleVisible = ref(false)
-const saleDetailsVisible = ref(false)
+const somenteConsulta = ref(false)
 const selectSale = ref<IAdmVenda | null>(null)
-const { normalizeError } = useUtilStore()
-const { showError } = useAppToast()
+const { canWrite, normalizeError, setLoading } = useUtilStore()
+const { showError, showSuccess } = useAppToast()
+const confirmar = useConfirmacao()
 
-function newSale() {
+function novo() {
   selectSale.value = null
+  somenteConsulta.value = false
   manutSaleVisible.value = true
 }
 
-function showSale(sale: IAdmVenda) {
+function abrirVenda(sale: IAdmVenda, consulta = false) {
   selectSale.value = sale
-  saleDetailsVisible.value = true
+  somenteConsulta.value = consulta || sale.ca_status !== 'ABERTA' || !canWrite('FATURAMENTO')
+  manutSaleVisible.value = true
 }
 
-async function loadSaleDetails() {
+function carregarGrid(page: number, limit: number, search: string) {
+  return getSalesPage(page, limit, search, statusAplicado.value)
+}
+
+function pesquisar() {
+  statusAplicado.value = status.value
+  return grid.value?.loadGrid(filter.value.trim())
+}
+
+async function carregarVendaVinculada() {
   if (typeof route.query.venda !== 'string') return
+  setLoading(true)
   try {
-    const { dados: data } = await getSale(route.query.venda)
-    showSale(data)
+    const { dados } = await getSale(route.query.venda)
+    abrirVenda(dados)
   } catch (error) {
     showError(normalizeError(error))
+  } finally {
+    setLoading(false)
   }
 }
 
-async function onSaleSaved(sale: IAdmVenda) {
-  showSale(sale)
-  await grid.value?.loadGrid()
-}
-
-watch(() => route.query.venda, loadSaleDetails)
+watch(() => route.query.venda, carregarVendaVinculada)
 usePageLoad(async () => {
   await grid.value?.loadGrid()
-  await loadSaleDetails()
+  await carregarVendaVinculada()
 })
-const { canWrite } = useUtilStore()
 
-function onGridAction({ action, data }: { action: string; data: IAdmVenda }) {
-  if (action === 'details') showSale(data)
+function acaoVisivel(acao: string, venda: IAdmVenda) {
+  if (acao === 'details') return venda.ca_status !== 'ABERTA' || !canWrite('FATURAMENTO')
+  if (!canWrite('FATURAMENTO')) return false
+  if (venda.ca_status === 'ABERTA') return acao === 'bill' || acao === 'cancel'
+  return venda.ca_status === 'FATURADA' && acao === 'reverse'
+}
+
+async function acaoGrid({ action, data }: { action: string; data: IAdmVenda }) {
+  if (action === 'details' || action === 'bill') {
+    abrirVenda(data, action === 'details')
+    return
+  }
+  if ((action !== 'cancel' && action !== 'reverse') || !(await confirmar())) return
+  setLoading(true)
+  try {
+    const { dados } = await movimentarVenda(
+      data.cn_venda,
+      action === 'cancel' ? 'cancelar' : 'estornar',
+    )
+    await grid.value?.loadGrid()
+    showSuccess('Processo realizado com sucesso.')
+    if (action === 'reverse') abrirVenda(dados)
+  } catch (error) {
+    showError(normalizeError(error))
+  } finally {
+    setLoading(false)
+  }
 }
 </script>
 
 <template>
-  <div class="grid-page flex flex-col h-full min-h-0 min-w-0 gap-4">
-    <div class="flex flex-col flex-1 min-h-0 min-w-0 border border-surface-200 rounded-xl">
-      <div class="flex flex-wrap justify-between items-center gap-3 m-5">
-        <div class="flex gap-2 w-full max-w-xl">
+  <div class="grid-page flex h-full min-h-0 min-w-0 flex-col gap-4">
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col rounded-xl border border-surface-200">
+      <div class="m-5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex w-full max-w-2xl flex-wrap gap-2">
           <InputText
             v-model="filter"
-            class="flex-1 min-w-0"
-            placeholder="Pesquisar número, cliente ou documento..."
+            class="min-w-44 flex-1"
+            placeholder="Pesquisar número, cliente ou O.S...."
             aria-label="Pesquisar vendas"
-            @keyup.enter="grid?.loadGrid(filter.trim())"
+          />
+          <Select
+            v-model="status"
+            :options="[...statusVenda]"
+            optionLabel="label"
+            optionValue="value"
+            aria-label="Filtrar status"
+            class="w-44"
+            placeholder="Status"
+            showClear
           />
           <Button
             icon="pi pi-search"
             aria-label="Pesquisar"
             :disabled="grid?.loading"
-            @click="grid?.loadGrid(filter.trim())"
+            @click="pesquisar"
           />
         </div>
-        <Button v-if="canWrite('FATURAMENTO')" label="Novo" icon="pi pi-plus" @click="newSale" />
+        <Button v-if="canWrite('FATURAMENTO')" label="Novo" icon="pi pi-plus" @click="novo" />
       </div>
-      <div class="flex-1 min-h-0 min-w-0 mx-2">
+      <div class="mx-2 min-h-0 min-w-0 flex-1">
         <GridPage
           ref="grid"
-          :fetch-page="getSalesPage"
-          :data-key="VendaPageConfig.dataKey"
-          :columns="VendaPageConfig.columns"
-          table-min-width="58rem"
-          :action-header="VendaPageConfig.actionHeader"
-          :actions="VendaPageConfig.actions"
-          @action="onGridAction"
+          :fetch-page="carregarGrid"
+          :data-key="config.dataKey"
+          :columns="config.columns"
+          :actions="config.actions"
+          action-outlined
+          :is-action-visible="acaoVisivel"
+          :row-class="() => 'cursor-pointer hover:bg-surface-100!'"
+          table-min-width="53rem"
+          @action="acaoGrid"
+          @row-click="abrirVenda($event.data)"
         >
-          <template #cell-ca_origem="{ data }">{{
-            data.ca_origem === 'DIRETA' ? 'Avulsa' : 'O.S.'
+          <template #cell-ca_status="{ data }">
+            <Tag
+              :value="statusVenda.find(({ value }) => value === data.ca_status)?.label"
+              :severity="statusVenda.find(({ value }) => value === data.ca_status)?.severity"
+            />
+          </template>
+          <template #cell-nu_ordem="{ data }">
+            {{ data.nu_ordem === null ? '' : String(data.nu_ordem).padStart(6, '0') }}
+          </template>
+          <template #cell-dt_inc="{ data }">{{ formatDateTime(data.dt_inc) }}</template>
+          <template #cell-dt_faturamento="{ data }">{{
+            data.dt_faturamento ? formatDateTime(data.dt_faturamento) : ''
           }}</template>
-          <template #cell-dt_venda="{ data }">{{ formatDateTime(data.dt_venda) }}</template>
-          <template #cell-vl_total="{ data }">{{ formatOrderCurrency(data.vl_total) }}</template>
+          <template #cell-vl_total="{ data }">{{ formatCurrencyOrdem(data.vl_total) }}</template>
         </GridPage>
       </div>
     </div>
   </div>
-  <ManutVendaDialog v-model:visible="manutSaleVisible" @saved="onSaleSaved" />
-  <DetalhesVendaDialog v-model:visible="saleDetailsVisible" :sale="selectSale" />
+  <ManutVendaDialog
+    v-model:visible="manutSaleVisible"
+    :sale="selectSale"
+    :read-only="somenteConsulta"
+    @saved="grid?.loadGrid()"
+  />
 </template>

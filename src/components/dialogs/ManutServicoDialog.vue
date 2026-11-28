@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { IManutServicoDialogProps } from '@/interface/pages/ServicoPage'
 import type { ICadCategoriaServico } from '@/interface/pages/CategoriaServico'
+import CampoValor from '@/components/field/CampoValor.vue'
 import FloatLabel from 'primevue/floatlabel'
 import { ServiceModel } from '@/models/service.model'
 import type { IFormPageRef } from '@/interface/util'
@@ -10,7 +11,6 @@ import { useConfirmacao } from '@/composables/useConfirmacao'
 
 import Fieldset from 'primevue/fieldset'
 import InputText from 'primevue/inputtext'
-import InputNumber from 'primevue/inputnumber'
 import Select from 'primevue/select'
 import Textarea from 'primevue/textarea'
 import StatusField from '@/components/field/StatusField.vue'
@@ -200,17 +200,12 @@ watch(
             v-slot="{ invalid, field }"
           >
             <FloatLabel variant="on">
-              <InputNumber
-                inputId="ManutServicoDialog-vl_preco"
+              <CampoValor
+                id="ManutServicoDialog-vl_preco"
                 v-model="formData.vl_preco"
                 :name="field"
                 :invalid="invalid"
                 fluid
-                locale="pt-BR"
-                mode="currency"
-                currency="BRL"
-                :max="999999999.99"
-                :min="0"
               />
               <label for="ManutServicoDialog-vl_preco">Vl. serviço</label>
             </FloatLabel>

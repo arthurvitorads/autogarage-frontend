@@ -3,10 +3,11 @@ import type { IManutProdutoDialogProps } from '@/interface/pages/ProdutoPage'
 import type { ICadCategoriaProduto } from '@/interface/pages/CategoriaProduto'
 import type { ICadMarca } from '@/interface/pages/Marca'
 import type { ICadUnidade } from '@/interface/pages/Unidade'
+import CampoValor from '@/components/field/CampoValor.vue'
 import FloatLabel from 'primevue/floatlabel'
 import { ProductModel } from '@/models/product.model'
 import type { IFormPageRef } from '@/interface/util'
-import { computed, nextTick, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 
 import Fieldset from 'primevue/fieldset'
@@ -82,34 +83,6 @@ function handleUnidade(unit: ICadUnidade) {
 }
 
 const formData = reactive<IFormProduto>(ProductModel.createForm())
-
-type CampoValor = 'vl_custo' | 'vl_venda'
-const valoresDigitados = reactive<Record<CampoValor, string>>({ vl_custo: '', vl_venda: '' })
-const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
-
-function formatarValor(campo: CampoValor) {
-  const valor = formData[campo]
-  if (valor !== null) valoresDigitados[campo] = moeda.format(valor)
-}
-
-function editarValor(campo: CampoValor, event: FocusEvent) {
-  const input = event.target as HTMLInputElement
-  const valor = formData[campo]
-  if (valor !== null) valoresDigitados[campo] = valor.toFixed(2).replace('.', ',')
-  void nextTick(() => input.select())
-}
-
-function digitarValor(campo: CampoValor, texto = '') {
-  valoresDigitados[campo] = texto
-  const valor = texto.trim().replace(/^R\$\s*/, '')
-  if (/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{0,2})?$/.test(valor)) {
-    formData[campo] = Number(valor.replace(/\./g, '').replace(',', '.'))
-  } else if (/^\d+\.\d{1,2}$/.test(valor)) {
-    formData[campo] = Number(valor)
-  } else {
-    formData[campo] = null
-  }
-}
 
 function validateForm(values: IFormProduto) {
   const errors: TGenericData = {}
@@ -212,8 +185,6 @@ watch(
         bo_sts_reg: product.bo_sts_reg,
       })
     }
-    formatarValor('vl_custo')
-    formatarValor('vl_venda')
     formErrors.value = {}
     formKey.value++
   },
@@ -359,16 +330,12 @@ watch(
             v-slot="{ invalid, field }"
           >
             <FloatLabel variant="on">
-              <InputText
+              <CampoValor
                 id="ManutProdutoDialog-vl_custo"
-                :modelValue="valoresDigitados.vl_custo"
+                v-model="formData.vl_custo"
                 :name="field"
                 :invalid="invalid"
                 fluid
-                inputmode="decimal"
-                @focus="editarValor('vl_custo', $event)"
-                @update:modelValue="digitarValor('vl_custo', $event ?? '')"
-                @blur="formatarValor('vl_custo')"
               />
               <label for="ManutProdutoDialog-vl_custo">Vl. custo</label>
             </FloatLabel>
@@ -379,16 +346,12 @@ watch(
             v-slot="{ invalid, field }"
           >
             <FloatLabel variant="on">
-              <InputText
+              <CampoValor
                 id="ManutProdutoDialog-vl_venda"
-                :modelValue="valoresDigitados.vl_venda"
+                v-model="formData.vl_venda"
                 :name="field"
                 :invalid="invalid"
                 fluid
-                inputmode="decimal"
-                @focus="editarValor('vl_venda', $event)"
-                @update:modelValue="digitarValor('vl_venda', $event ?? '')"
-                @blur="formatarValor('vl_venda')"
               />
               <label for="ManutProdutoDialog-vl_venda">Vl. venda</label>
             </FloatLabel>

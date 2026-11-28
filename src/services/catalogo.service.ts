@@ -2,6 +2,7 @@ import { apiRequest } from '@/services/api.service'
 
 export interface ICatalogItemOption {
   cn_produto?: number
+  an_referencia?: string
   cn_servico?: number
   an_nome: string
   ca_unidade: string

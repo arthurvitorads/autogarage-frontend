@@ -19,6 +19,7 @@ export interface IAdmOrdemServico extends IManutOrdemServico {
   dt_inc: string
   dt_alt: string
   cn_venda: string | null
+  bo_pode_reabrir: boolean
   ca_status: TServiceOrderStatus
   an_motivo_cancelamento: string
   dt_inicio: string | null
@@ -76,7 +77,7 @@ export interface IAdmUsuario {
 
 export interface IItemVenda {
   cn_item_venda: string
-  ca_tipo: 'PRODUTO' | 'SERVICO'
+  ca_tipo: 'PROD' | 'SERV'
   cn_produto: number | null
   cn_servico: number | null
   an_descr: string
@@ -92,14 +93,20 @@ export interface IAdmVenda {
   nu_numero: number
   cn_pessoa: string
   cn_ordem: string | null
-  ca_origem: 'ORDEM_SERVICO' | 'DIRETA'
+  nu_ordem: number | null
+  ca_status: 'ABERTA' | 'CANCELADA' | 'FATURADA'
   an_cliente: string
   ca_documento: string
   an_email: string
   an_telefone: string
   an_endereco: string
   an_obs: string
-  dt_venda: string
+  dt_faturamento: string | null
+  dt_inc: string
+  vl_desconto_prod: number
+  vl_acrescimo_prod: number
+  vl_desconto_serv: number
+  vl_acrescimo_serv: number
   vl_total: number
   itens: IItemVenda[]
 }
@@ -117,7 +124,6 @@ export type TItemOrdemServico = TManutItemOrdemServico & {
   ca_status_servico: 'PENDENTE' | 'EM_ANDAMENTO' | 'PAUSADO' | 'FINALIZADO' | 'CANCELADO'
   qt_tempo_segundos: number
   dt_inicio_tempo: string | null
-  dt_servidor: string
   cn_item: TServiceOrderCode
   an_descr: string
   ca_unidade: string

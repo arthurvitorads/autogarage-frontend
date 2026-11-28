@@ -1,97 +1,29 @@
 {
-  "fields": {
-    "ca_origem": {
-      "required": true
-    },
-    "cn_pessoa": {
-      "required": true
-    },
-    "ca_chave_requisicao": {
-      "required": true
-    },
-    "cn_ordem": {
-      "requiredWhen": {
-        "ca_origem": "ORDEM_SERVICO"
-      }
-    },
-    "itens": {
-      "requiredWhen": {
-        "ca_origem": "DIRETA"
-      }
-    }
-  },
-  "itemFields": {
-    "ca_tipo": {
-      "required": true
-    },
-    "qt_quantidade": {
-      "required": true
-    },
-    "vl_unitario": {
-      "required": true
-    },
-    "cn_produto": {
-      "requiredWhen": {
-        "ca_tipo": "PRODUTO"
-      }
-    },
-    "cn_servico": {
-      "requiredWhen": {
-        "ca_tipo": "SERVICO"
-      }
-    }
-  },
   "dataKey": "cn_venda",
   "columns": [
-    {
-      "field": "nu_numero",
-      "header": "Número",
-      "align": "right",
-      "width": 72
-    },
-    {
-      "field": "an_cliente",
-      "header": "Cliente",
-      "width": 260
-    },
-    {
-      "field": "ca_documento",
-      "header": "Documento",
-      "width": 160
-    },
-    {
-      "field": "ca_origem",
-      "header": "Origem",
-      "width": 120
-    },
-    {
-      "field": "dt_venda",
-      "header": "Data",
-      "width": 200
-    },
-    {
-      "field": "vl_total",
-      "header": "Total",
-      "align": "end",
-      "width": 120
-    },
-    {
-      "field": "dt_inc",
-      "header": "Dt. inclusão",
-      "width": 160
-    },
-    {
-      "field": "dt_alt",
-      "header": "Dt. alteração",
-      "width": 160
-    }
+    { "field": "nu_numero", "header": "Código", "align": "right", "width": 72 },
+    { "field": "an_cliente", "header": "Cliente", "width": 165 },
+    { "field": "nu_ordem", "header": "Nº O.S.", "width": 90, "align": "end" },
+    { "field": "ca_status", "header": "Status", "width": 110 },
+    { "field": "vl_total", "header": "Total", "width": 115, "align": "end" },
+    { "field": "dt_inc", "header": "Dt. inc.", "width": 155 },
+    { "field": "dt_faturamento", "header": "Dt. faturamento", "width": 155 }
   ],
-  "actionHeader": "Ações",
   "actions": [
-    {
-      "action": "details",
-      "label": "Detalhar venda",
-      "icon": "pi pi-eye"
-    }
+    { "action": "details", "label": "Detalhes", "icon": "pi pi-eye" },
+    { "action": "bill", "label": "Faturar venda", "icon": "pi pi-check", "severity": "success" },
+    { "action": "cancel", "label": "Cancelar venda", "icon": "pi pi-times", "severity": "danger" },
+    { "action": "reverse", "label": "Estornar venda", "icon": "pi pi-replay", "severity": "warn" }
+  ],
+  "itemColumns": [
+    { "field": "ca_tipo", "header": "Tipo", "width": 95 },
+    { "field": "an_descr", "header": "Descrição", "minWidth": "13rem" },
+    { "field": "qt_quantidade", "header": "Quantidade", "width": 110, "align": "end" },
+    { "field": "vl_unitario", "header": "Vl. unitário", "width": 105, "align": "end" },
+    { "field": "vl_total", "header": "Total", "width": 105, "align": "end" }
+  ],
+  "itemActions": [
+    { "action": "edit", "label": "Editar", "icon": "pi pi-pencil" },
+    { "action": "remove", "label": "Remover", "icon": "pi pi-trash", "severity": "danger" }
   ]
 }

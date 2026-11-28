@@ -7,10 +7,15 @@ import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import MultiSelect from 'primevue/multiselect'
+import Menu from 'primevue/menu'
+import type { MenuItem } from 'primevue/menuitem'
 import FiltroData from '@/components/field/FiltroData.vue'
 import { currentMonthDates, dateInterval } from '@/services/date-range.service'
 import MovimentarOrdemServicoDialog from '@/components/dialogs/MovimentarOrdemServicoDialog.vue'
-import DetalhesOrdemServicoDialog from '@/components/dialogs/DetalhesOrdemServicoDialog.vue'
+import ItensOrdemServicoDialog from '@/components/dialogs/ItensOrdemServicoDialog.vue'
+import ManutVendaDialog from '@/components/dialogs/ManutVendaDialog.vue'
+import { useConfirmacao } from '@/composables/useConfirmacao'
+import { useAppToast } from '@/services/toast.service'
 
 import InputText from 'primevue/inputtext'
 import Button from 'primevue/button'
@@ -18,12 +23,10 @@ import Paginator from 'primevue/paginator'
 
 import ManutOrdemServicoDialog from '@/components/dialogs/ManutOrdemServicoDialog.vue'
 
-import type { TServiceOrderCode } from '@/interface/pages/OrdemServicoPage'
+import type { TServiceOrderAction, TServiceOrderCode } from '@/interface/pages/OrdemServicoPage'
 
 import {
-  calcularTotalOrdem as calculateOrderTotal,
   corTextoStatus as statusTextColor,
-  formatCurrencyOrdem as formatOrderCurrency,
   statusOrdens as orderStatuses,
   getStatusOrdem as getOrderStatus,
   ordemEncerrada as isOrderClosed,
@@ -34,7 +37,9 @@ import { useOrdemServicoStore as useServiceOrderStore } from '@/stores/ordem-ser
 import { useUtilStore } from '@/stores/util.store'
 
 const router = useRouter()
-const { canWrite, setLoading } = useUtilStore()
+const { canWrite, normalizeError, setLoading } = useUtilStore()
+const { showError, showSuccess } = useAppToast()
+const confirmar = useConfirmacao()
 const { inicio: start, fim: end, status } = router.options.history.state
 const dates = ref<(Date | null)[]>(currentMonthDates())
 if (typeof start === 'string' && typeof end === 'string') {
@@ -102,27 +107,101 @@ const {
   load,
   search,
   changePage,
-} = useSearch<IAdmOrdemServico>((page, limit, search) =>
-  getOrdersPage(page, limit, search, orderFilters()),
-)
-
-async function pesquisar() {
-  if (loadingGrid.value) return
-  filtrosPesquisa.value = { ...filtros.value }
+} = useSearch<IAdmOrdemServico>(async (page, limit, search) => {
   setLoading(true)
   try {
-    await search()
+    return await getOrdersPage(page, limit, search, orderFilters())
   } finally {
     setLoading(false)
   }
+})
+
+function pesquisar() {
+  if (loadingGrid.value) return
+  filtrosPesquisa.value = { ...filtros.value }
+  return search()
 }
 
 const manutOrderVisible = ref(false)
 const selectOrder = ref<IAdmOrdemServico | null>(null)
 const movementOrder = ref<IAdmOrdemServico | null>(null)
 const orderMovementVisible = ref(false)
-const detailOrder = ref<IAdmOrdemServico | null>(null)
-const orderDetailsVisible = ref(false)
+const ordemItens = ref<IAdmOrdemServico | null>(null)
+const itensVisible = ref(false)
+const ordemVenda = ref<IAdmOrdemServico | null>(null)
+const vendaVisible = ref(false)
+const movimentando = ref(false)
+interface IAcaoCard {
+  label: string
+  icon: string
+  severity: 'info' | 'success' | 'danger' | 'warn'
+  execute: () => void
+}
+const menuAcoes = ref<InstanceType<typeof Menu> | null>(null)
+const itensMenu = ref<MenuItem[]>([])
+const cards = computed(() => orders.value.map((order) => ({ order, acoes: acoesDaOrdem(order) })))
+
+function acoesDaOrdem(order: IAdmOrdemServico): IAcaoCard[] {
+  const acoes: IAcaoCard[] = []
+  if (canWrite('ORDEM_SERVICO')) {
+    if (order.ca_status === 'ABERTO')
+      acoes.push({
+        label: 'Iniciar serviço',
+        icon: 'pi pi-play',
+        severity: 'info',
+        execute: () => movimentarOrdem(order, 'INICIAR'),
+      })
+    if (order.ca_status === 'EM_ANDAMENTO')
+      acoes.push({
+        label: 'Finalizar',
+        icon: 'pi pi-check',
+        severity: 'success',
+        execute: () => movimentarOrdem(order, 'FINALIZAR'),
+      })
+    if (!isOrderClosed(order))
+      acoes.push({
+        label: 'Cancelar',
+        icon: 'pi pi-times',
+        severity: 'danger',
+        execute: () => cancelarOrdem(order),
+      })
+    if (order.bo_pode_reabrir)
+      acoes.push({
+        label: 'Reabrir',
+        icon: 'pi pi-replay',
+        severity: 'warn',
+        execute: () => movimentarOrdem(order, 'REABRIR'),
+      })
+  }
+  if (
+    canWrite('FATURAMENTO') &&
+    order.ca_status === 'FINALIZADO' &&
+    !order.cn_venda &&
+    order.itens.length
+  )
+    acoes.push({
+      label: 'Registrar venda',
+      icon: 'pi pi-shopping-cart',
+      severity: 'success',
+      execute: () => faturarOrdem(order),
+    })
+  return acoes
+}
+
+function abrirMenuAcoes(event: MouseEvent, acoes: IAcaoCard[]) {
+  const cores = {
+    info: 'text-blue-600',
+    success: 'text-green-700',
+    danger: 'text-red-600',
+    warn: 'text-amber-700',
+  }
+  itensMenu.value = acoes.map(({ label, icon, execute, severity }) => ({
+    label,
+    icon: icon + ' ' + cores[severity] + '!',
+    command: execute,
+  }))
+  menuAcoes.value?.toggle(event)
+}
 
 function newOrder() {
   selectOrder.value = null
@@ -134,18 +213,35 @@ function editOrder(order: IAdmOrdemServico) {
   manutOrderVisible.value = true
 }
 
-function startOrder(order: IAdmOrdemServico) {
+function cancelarOrdem(order: IAdmOrdemServico) {
   movementOrder.value = order
   orderMovementVisible.value = true
 }
 
-function openOrder(order: IAdmOrdemServico) {
-  if (isOrderClosed(order)) {
-    detailOrder.value = order
-    orderDetailsVisible.value = true
-    return
+function abrirItens(order: IAdmOrdemServico) {
+  ordemItens.value = order
+  itensVisible.value = true
+}
+
+function faturarOrdem(order: IAdmOrdemServico) {
+  ordemVenda.value = order
+  vendaVisible.value = true
+}
+
+async function movimentarOrdem(order: IAdmOrdemServico, acao: TServiceOrderAction) {
+  if (movimentando.value || !(await confirmar())) return
+  movimentando.value = true
+  setLoading(true)
+  try {
+    await ordemStore.movimentar(order.cn_ordem, acao, '')
+    await load()
+    showSuccess('Processo realizado com sucesso.')
+  } catch (error) {
+    showError(normalizeError(error))
+  } finally {
+    movimentando.value = false
+    setLoading(false)
   }
-  router.push({ name: 'ordem-servico-detalhe', params: { id: order.cn_ordem } })
 }
 
 function getClassification(code: TServiceOrderCode) {
@@ -156,9 +252,6 @@ usePageLoad(async () => {
   await ordemStore.loadParametros()
   await Promise.all([load(), ordemStore.carregarCatalogoVeiculos()])
 })
-function updateSale(sale: { cn_venda: string }) {
-  if (detailOrder.value) detailOrder.value.cn_venda = sale.cn_venda
-}
 </script>
 
 <template>
@@ -284,7 +377,7 @@ function updateSale(sale: { cn_venda: string }) {
     </div>
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
       <article
-        v-for="order in orders"
+        v-for="{ order, acoes } in cards"
         :key="order.cn_ordem"
         class="flex flex-col gap-4 rounded-xl border border-surface-200 border-l-4 bg-white p-5 text-left cursor-pointer transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
         :style="{ borderLeftColor: getOrderStatus(order.ca_status).cor ?? '#64748b' }"
@@ -302,9 +395,10 @@ function updateSale(sale: { cn_venda: string }) {
             >{{ getOrderStatus(order.ca_status).label }}</span
           >
         </div>
-        <p class="text-sm text-surface-500">
-          {{ getClassification(order.cn_classificacao_os)?.an_descr || 'Sem classificação' }}
-        </p>
+        <div class="text-sm text-surface-500">
+          <p>{{ getClassification(order.cn_classificacao_os)?.an_descr || 'Sem classificação' }}</p>
+          <p>Cód. venda: {{ order.cn_venda ?? '' }}</p>
+        </div>
         <div class="min-w-0">
           <p class="text-2xl font-bold tracking-wide">{{ mascararPlaca(order.an_placa) }}</p>
           <p class="text-surface-600 mt-1 truncate" :title="order.an_marca + ' ' + order.an_modelo">
@@ -325,33 +419,41 @@ function updateSale(sale: { cn_venda: string }) {
             <p>{{ formatDateTime(order.dt_previsao) }}</p>
           </div>
         </div>
-        <div
-          class="flex justify-between items-center gap-2 mt-auto border-t border-surface-100 pt-3"
-        >
-          <span class="text-surface-500 text-sm">{{ order.itens.length }} item(ns)</span>
-          <span class="font-bold text-lg">{{
-            formatOrderCurrency(calculateOrderTotal(order.itens))
-          }}</span>
-        </div>
-        <div class="flex flex-wrap gap-2">
+        <div class="mt-auto flex flex-wrap gap-2 border-t border-surface-100 pt-3">
           <Button
             label="Detalhes"
             icon="pi pi-eye"
             severity="secondary"
-            @click="openOrder(order)"
-          />
-          <Button
-            v-if="canWrite('ORDEM_SERVICO') && !isOrderClosed(order)"
-            icon="pi pi-pencil"
-            severity="secondary"
-            aria-label="Editar"
             @click="editOrder(order)"
           />
           <Button
-            v-if="canWrite('ORDEM_SERVICO') && order.ca_status === 'ABERTO'"
-            label="Iniciar serviço"
-            icon="pi pi-play"
-            @click="startOrder(order)"
+            label="Itens"
+            icon="pi pi-list"
+            severity="secondary"
+            outlined
+            @click="abrirItens(order)"
+          />
+          <Button
+            v-if="acoes.length > 1"
+            label="Menu"
+            icon="pi pi-chevron-down"
+            icon-pos="right"
+            severity="secondary"
+            outlined
+            class="ml-auto"
+            aria-haspopup="menu"
+            aria-controls="os-menu-acoes"
+            :disabled="movimentando"
+            @click="abrirMenuAcoes($event, acoes)"
+          />
+          <Button
+            v-else-if="acoes[0]"
+            :label="acoes[0].label"
+            :icon="acoes[0].icon"
+            :severity="acoes[0].severity"
+            class="ml-auto"
+            :disabled="movimentando"
+            @click="acoes[0].execute()"
           />
         </div>
       </article>
@@ -366,16 +468,14 @@ function updateSale(sale: { cn_venda: string }) {
       @page="changePage"
     />
   </div>
+  <Menu id="os-menu-acoes" ref="menuAcoes" :model="itensMenu" popup />
   <ManutOrdemServicoDialog v-model:visible="manutOrderVisible" :order="selectOrder" @saved="load" />
   <MovimentarOrdemServicoDialog
     v-model:visible="orderMovementVisible"
     :order="movementOrder"
-    action="INICIAR"
+    action="CANCELAR"
     @saved="load"
   />
-  <DetalhesOrdemServicoDialog
-    v-model:visible="orderDetailsVisible"
-    :order="detailOrder"
-    @faturada="updateSale"
-  />
+  <ItensOrdemServicoDialog v-model:visible="itensVisible" :order="ordemItens" @saved="load" />
+  <ManutVendaDialog v-model:visible="vendaVisible" :order="ordemVenda" @saved="load" />
 </template>

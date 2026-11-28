@@ -73,7 +73,7 @@ const emit = defineEmits<{
 const orderStore = useServiceOrderStore()
 const { clientes: customers, classificacoes: classifications } = storeToRefs(orderStore)
 const { saveOrdem: saveOrder } = orderStore
-const { normalizeError, setLoading, canWrite } = useUtilStore()
+const { normalizeError, setLoading, canRead, canWrite } = useUtilStore()
 const { loading } = storeToRefs(useUtilStore())
 const { showSuccess, showError, showWarn } = useAppToast()
 const confirmAction = useConfirmation()
@@ -85,14 +85,28 @@ const classificationDialogVisible = ref(false)
 const marcaVeiculoVisible = ref(false)
 const modeloVeiculoVisible = ref(false)
 const ordemAtual = ref<IAdmOrdemServico | null>(null)
+const podeEditar = computed(
+  () =>
+    canWrite('ORDEM_SERVICO') &&
+    ordemAtual.value?.ca_status !== 'FINALIZADO' &&
+    ordemAtual.value?.ca_status !== 'CANCELADO',
+)
 const gravandoEvidencia = ref(false)
 const maxYear = new Date().getFullYear() + 1
-const customerOptions = computed(() =>
-  customers.value.map((customer) => ({
-    ...customer,
+const customerOptions = computed(() => {
+  const options = customers.value.map((customer) => ({
+    cn_pessoa: customer.cn_pessoa,
     an_label: customer.an_nome ?? customer.an_razao_social ?? '',
-  })),
-)
+  }))
+  const ordem = ordemAtual.value
+  if (
+    ordem &&
+    !options.some((customer) => String(customer.cn_pessoa) === String(ordem.cn_pessoa))
+  ) {
+    options.push({ cn_pessoa: ordem.cn_pessoa, an_label: ordem.an_cliente })
+  }
+  return options
+})
 
 const formData = reactive<IFormOrdemServico>(ServiceOrderModel.createForm())
 
@@ -157,7 +171,11 @@ function alterarMarca(marca: string | null) {
 }
 
 const customerName = computed(
-  () => customerDetails.value?.an_nome ?? customerDetails.value?.an_razao_social ?? '',
+  () =>
+    customerDetails.value?.an_nome ??
+    customerDetails.value?.an_razao_social ??
+    ordemAtual.value?.an_cliente ??
+    '',
 )
 const customerDocument = computed(() =>
   customerDetails.value?.ca_cpf
@@ -175,16 +193,20 @@ const customerAddress = computed(() => {
 
 watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, onCleanup) => {
   customerDetails.value = null
-  if (!visible || id === null) return
+  if (!visible || id === null || !canWrite('ORDEM_SERVICO')) return
   let current = true
   onCleanup(() => {
     current = false
   })
+  const carregandoDetalhes = ordemAtual.value !== null
+  if (carregandoDetalhes) setLoading(true)
   try {
     const { dados } = await getOrderCustomer(id)
     if (current) customerDetails.value = dados
   } catch (error) {
     if (current) showError(normalizeError(error))
+  } finally {
+    if (carregandoDetalhes) setLoading(false)
   }
 })
 
@@ -279,7 +301,7 @@ function cancelarEvidencia() {
 
 async function confirmarEvidencia() {
   const image = evidenceDraft.value
-  if (!image || gravandoEvidencia.value) return
+  if (!podeEditar.value || !image || gravandoEvidencia.value) return
   const index = evidenceEditIndex.value
   const an_descr = image.an_descr.trim()
   const ordem = ordemAtual.value
@@ -319,6 +341,7 @@ async function confirmarEvidencia() {
 
 async function adicionarEvidencias(files: File[]) {
   if (
+    !podeEditar.value ||
     !files.length ||
     loading.value ||
     readingFiles.value ||
@@ -375,7 +398,7 @@ function validateForm(values: IFormOrdemServico) {
 }
 
 async function onSubmit(values: IFormOrdemServico) {
-  if (readingFiles.value || !(await confirmAction())) return
+  if (!podeEditar.value || readingFiles.value || !(await confirmAction())) return
 
   setLoading(true)
 
@@ -470,14 +493,17 @@ watch(
     plateLoading.value = false
     evidenceLoading.value = !!order
 
+    if (order) setLoading(true)
     const results = await Promise.allSettled([
-      getOrderEmployees(),
+      canWrite('ORDEM_SERVICO') ? getOrderEmployees() : null,
       getVehicleCatalog(),
       order ? getOrderEvidences(order.cn_ordem) : null,
-    ])
+    ]).finally(() => {
+      if (order) setLoading(false)
+    })
     if (!current) return
     const [employeeResult, catalogResult, evidenceResult] = results
-    if (employeeResult.status === 'fulfilled') employees.value = employeeResult.value.dados
+    if (employeeResult.status === 'fulfilled') employees.value = employeeResult.value?.dados ?? []
     if (catalogResult.status === 'fulfilled') catalogoVeiculos.value = catalogResult.value.dados
     if (evidenceResult.status === 'fulfilled')
       savedEvidences.value = evidenceResult.value?.dados ?? []
@@ -493,7 +519,7 @@ watch(
   <Dialog
     :visible="visible"
     @update:visible="emit('update:visible', $event)"
-    :header="ordemAtual ? 'Editar O.S.' : 'Nova O.S.'"
+    :header="ordemAtual ? (podeEditar ? 'Editar O.S.' : 'Detalhes da O.S.') : 'Nova O.S.'"
     modal
     :closeOnEscape="!personDialogVisible && !classificationDialogVisible"
     contentClass="min-h-0 flex-1"
@@ -518,6 +544,9 @@ watch(
       :validate="validateForm"
       @submit="onSubmit"
     >
+      <p v-if="ordemAtual?.an_motivo_cancelamento" class="text-sm text-red-700">
+        Motivo do cancelamento: {{ ordemAtual.an_motivo_cancelamento }}
+      </p>
       <Fieldset legend="Dados do cliente">
         <dl
           class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
@@ -558,6 +587,7 @@ watch(
             <div class="flex items-start gap-2">
               <FloatLabel variant="on" class="min-w-0 flex-1">
                 <Select
+                  :disabled="!podeEditar"
                   inputId="ManutOrdemServicoDialog-cn_pessoa"
                   v-model="formData.cn_pessoa"
                   :name="field"
@@ -574,7 +604,7 @@ watch(
                 <label for="ManutOrdemServicoDialog-cn_pessoa">Cliente</label>
               </FloatLabel>
               <Button
-                v-if="canWrite('CADASTROS')"
+                v-if="podeEditar && canWrite('CADASTROS')"
                 type="button"
                 icon="pi pi-plus"
                 aria-label="Cadastrar pessoa"
@@ -591,6 +621,7 @@ watch(
             <div class="flex items-start gap-2">
               <FloatLabel variant="on" class="min-w-0 flex-1">
                 <Select
+                  :disabled="!podeEditar"
                   inputId="ManutOrdemServicoDialog-cn_classificacao_os"
                   v-model="formData.cn_classificacao_os"
                   :name="field"
@@ -603,7 +634,7 @@ watch(
                 <label for="ManutOrdemServicoDialog-cn_classificacao_os">Classificação</label>
               </FloatLabel>
               <Button
-                v-if="canWrite('CADASTROS')"
+                v-if="podeEditar && canWrite('CADASTROS')"
                 type="button"
                 icon="pi pi-plus"
                 aria-label="Cadastrar classificação"
@@ -615,6 +646,7 @@ watch(
           <FieldForm class="m-[4px] col-span-12 md:col-span-4" name="cn_responsaveis">
             <FloatLabel variant="on">
               <MultiSelect
+                :disabled="!podeEditar"
                 inputId="ManutOrdemServicoDialog-cn_responsaveis"
                 v-model="formData.cn_responsaveis"
                 :options="employeeOptions"
@@ -639,6 +671,7 @@ watch(
           >
             <FloatLabel variant="on">
               <DatePicker
+                :disabled="!podeEditar"
                 inputId="ManutOrdemServicoDialog-dt_entrada"
                 :modelValue="dataEntrada"
                 :invalid="invalid"
@@ -660,6 +693,7 @@ watch(
           >
             <FloatLabel variant="on">
               <DatePicker
+                :disabled="!podeEditar"
                 inputId="ManutOrdemServicoDialog-dt_previsao"
                 :modelValue="dataPrevisao"
                 showClear
@@ -684,6 +718,7 @@ watch(
               <FloatLabel variant="on" class="min-w-0 flex-1">
                 <input
                   id="ManutOrdemServicoDialog-an_placa"
+                  :readonly="!podeEditar"
                   :value="formData.an_placa"
                   class="p-inputtext p-component w-full"
                   :class="{ 'p-filled': formData.an_placa, 'p-invalid': invalid }"
@@ -698,6 +733,7 @@ watch(
               <Button
                 type="button"
                 icon="pi pi-search"
+                v-if="podeEditar"
                 aria-label="Consultar placa"
                 v-tooltip.top="'Pesquisa na base de veículos cadastrados.'"
                 :loading="plateLoading"
@@ -709,6 +745,7 @@ watch(
             <div class="flex gap-2">
               <FloatLabel variant="on" class="min-w-0 flex-1">
                 <Select
+                  :disabled="!podeEditar"
                   inputId="ManutOrdemServicoDialog-an_marca"
                   :modelValue="marcaSelecionada?.an_marca ?? formData.an_marca"
                   :options="marcasVeiculo"
@@ -720,7 +757,7 @@ watch(
                 <label for="ManutOrdemServicoDialog-an_marca">Marca</label>
               </FloatLabel>
               <Button
-                v-if="canWrite('CADASTROS')"
+                v-if="podeEditar && canWrite('CADASTROS')"
                 type="button"
                 icon="pi pi-plus"
                 aria-label="Cadastrar marca de veículo"
@@ -743,7 +780,7 @@ watch(
                     ) ?? formData.an_modelo
                   "
                   :options="modelosVeiculo"
-                  :disabled="!marcaSelecionada"
+                  :disabled="!podeEditar || !marcaSelecionada"
                   filter
                   @update:modelValue="formData.an_modelo = $event ?? ''"
                   :invalid="invalid"
@@ -752,7 +789,7 @@ watch(
                 <label for="ManutOrdemServicoDialog-an_modelo">Modelo</label>
               </FloatLabel>
               <Button
-                v-if="canWrite('CADASTROS')"
+                v-if="podeEditar && canWrite('CADASTROS')"
                 type="button"
                 icon="pi pi-plus"
                 aria-label="Cadastrar modelo de veículo"
@@ -767,6 +804,7 @@ watch(
           >
             <FloatLabel variant="on">
               <InputNumber
+                :disabled="!podeEditar"
                 inputId="ManutOrdemServicoDialog-nu_ano"
                 v-model="formData.nu_ano"
                 :name="field"
@@ -782,6 +820,7 @@ watch(
           <FieldForm class="m-[4px] col-span-12 sm:col-span-4" name="an_cor" v-slot="{ field }">
             <FloatLabel variant="on">
               <InputText
+                :readonly="!podeEditar"
                 id="ManutOrdemServicoDialog-an_cor"
                 maxlength="4000"
                 v-model="formData.an_cor"
@@ -798,6 +837,7 @@ watch(
           >
             <FloatLabel variant="on">
               <InputNumber
+                :disabled="!podeEditar"
                 inputId="ManutOrdemServicoDialog-qt_quilometragem"
                 v-model="formData.qt_quilometragem"
                 :name="field"
@@ -814,7 +854,20 @@ watch(
       </Fieldset>
       <hr class="border-surface-200" />
       <section>
-        <h3 class="mb-2 font-semibold">Informações</h3>
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-semibold">Informações</h3>
+          <p v-if="ordemAtual" class="text-sm">
+            <span class="font-semibold">Venda:</span>
+            <RouterLink
+              v-if="ordemAtual?.cn_venda && canRead('FATURAMENTO')"
+              :to="{ name: 'faturamento-vendas', query: { venda: ordemAtual.cn_venda } }"
+              class="ml-1 text-primary underline"
+            >
+              {{ ordemAtual.cn_venda }}
+            </RouterLink>
+            <span v-else-if="ordemAtual?.cn_venda" class="ml-1">{{ ordemAtual.cn_venda }}</span>
+          </p>
+        </div>
         <Tabs v-model:value="informationTab">
           <TabList>
             <Tab value="observacoes">Observações</Tab>
@@ -830,6 +883,7 @@ watch(
                 >
                   <FloatLabel variant="on">
                     <Textarea
+                      :readonly="!podeEditar"
                       id="ManutOrdemServicoDialog-an_solicitacao"
                       maxlength="4000"
                       v-model="formData.an_solicitacao"
@@ -849,6 +903,7 @@ watch(
                 >
                   <FloatLabel variant="on">
                     <Textarea
+                      :readonly="!podeEditar"
                       id="ManutOrdemServicoDialog-an_obs"
                       maxlength="4000"
                       v-model="formData.an_obs"
@@ -874,7 +929,7 @@ watch(
                 <p v-if="evidenceLoading">Carregando evidências...</p>
                 <template v-else>
                   <button
-                    v-if="!evidencias.length"
+                    v-if="podeEditar && !evidencias.length"
                     type="button"
                     class="flex h-full w-full flex-col items-center justify-center gap-2 rounded-md border border-dashed border-surface-400 p-2 text-sm text-surface-600 hover:border-primary hover:text-primary disabled:opacity-50"
                     :disabled="loading || readingFiles"
@@ -891,14 +946,15 @@ watch(
                     <small>Até cinco imagens JPEG, PNG ou WebP de até 1 MB cada.</small>
                   </button>
                   <OrdemEvidencias
-                    v-else
+                    v-else-if="evidencias.length"
+                    :editable="podeEditar"
                     :images="evidencias"
                     :removableFrom="savedEvidences.length"
                     compact
                     @edit="editarEvidencia"
                     @remove="pendingEvidences.splice($event - savedEvidences.length, 1)"
                   >
-                    <li v-if="evidencias.length < evidenceLimit" class="shrink-0">
+                    <li v-if="podeEditar && evidencias.length < evidenceLimit" class="shrink-0">
                       <Button
                         type="button"
                         icon="pi pi-plus"
@@ -911,6 +967,7 @@ watch(
                       />
                     </li>
                   </OrdemEvidencias>
+                  <p v-else>Nenhuma evidência anexada.</p>
                 </template>
               </div>
             </TabPanel>
@@ -922,12 +979,13 @@ watch(
       <div class="flex w-full justify-end gap-2 border-t border-surface-200 pt-4">
         <Button
           type="button"
-          label="Cancelar"
+          :label="podeEditar ? 'Cancelar' : 'Fechar'"
           severity="secondary"
           @click="emit('update:visible', false)"
         />
         <Button
           type="button"
+          v-if="podeEditar"
           label="Gravar"
           :disabled="loading || readingFiles || evidenceLoading"
           :loading="loading"

@@ -159,15 +159,20 @@ watch(
           <FieldForm
             class="m-[4px] col-span-12 sm:col-span-6"
             name="cn_perfil"
-            label="Perfil"
             v-slot="{ invalid, field }"
           >
-            <DomainField
-              v-model="formData.cn_perfil"
-              :name="field"
-              endpoint="/perfil/domain"
-              :invalid="invalid"
-            />
+            <FloatLabel variant="on">
+              <DomainField
+                inputId="ManutUserDialog-cn_perfil"
+                v-model="formData.cn_perfil"
+                :name="field"
+                endpoint="/perfil/domain"
+                placeholder=""
+                :invalid="invalid"
+                v-tooltip.top="'O perfil define as permissões de acesso do usuário.'"
+              />
+              <label for="ManutUserDialog-cn_perfil">Perfil</label>
+            </FloatLabel>
           </FieldForm>
           <FieldForm
             v-if="!isEditing"

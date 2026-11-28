@@ -1,17 +1,6 @@
-import type { TItemOrdemServico } from '@/interface/tables'
 import type { IDialogProps } from '@/interface/dialog'
 import type { IAdmOrdemServico, ICadPessoa, IAdmVenda } from '@/interface/tables'
 import type { IPageResponse } from '@/interface/api-response'
-
-export type TBillableOrder = Pick<
-  IAdmOrdemServico,
-  'cn_ordem' | 'cn_pessoa' | 'nu_numero' | 'an_cliente' | 'ca_status'
-> & {
-  itens: Pick<
-    TItemOrdemServico,
-    'ca_tipo' | 'an_descr' | 'qt_quantidade' | 'vl_unitario' | 'vl_total'
-  >[]
-}
 
 export type TSaleCustomer = Pick<
   ICadPessoa,
@@ -25,7 +14,7 @@ export type TSaleCustomer = Pick<
 }
 
 export interface IFormItemVenda {
-  ca_tipo: 'PRODUTO' | 'SERVICO'
+  ca_tipo: 'PROD' | 'SERV'
   cn_produto: number | null
   cn_servico: number | null
   qt_quantidade: number | null
@@ -33,19 +22,26 @@ export interface IFormItemVenda {
 }
 
 export interface IManutItemVenda {
-  ca_tipo: 'PRODUTO' | 'SERVICO'
+  ca_tipo: 'PROD' | 'SERV'
   cn_produto: number | null
   cn_servico: number | null
   qt_quantidade: number
   vl_unitario: number
 }
 
-export interface IManutVenda {
+export interface IAjustesVenda {
+  vl_desconto_prod: number
+  vl_acrescimo_prod: number
+  vl_desconto_serv: number
+  vl_acrescimo_serv: number
+}
+
+export interface IManutVenda extends IAjustesVenda {
   cn_pessoa: string | number
-  cn_ordem?: string | number
-  ca_chave_requisicao: string
+  cn_ordem?: string | number | null
+  ca_chave_requisicao?: string
   an_obs: string
-  itens?: IManutItemVenda[]
+  itens: IManutItemVenda[]
 }
 
 export interface ITimeReport {
@@ -73,15 +69,13 @@ export interface ITimeReportResponse extends IPageResponse<ITimeReport> {
 export interface ISaleReportResponse extends IPageResponse<IAdmVenda> {
   resumo: { qt_vendas: number; vl_total: number }
 }
-export type TSaleOrigin = 'DIRETA' | 'ORDEM_SERVICO'
 
 export interface ISaleDraftItem extends IManutItemVenda {
   an_descr: string
   vl_total: number
 }
 
-export interface IFormVenda {
-  ca_origem: TSaleOrigin
+export interface IFormVenda extends IAjustesVenda {
   cn_pessoa: string | number | null
   cn_ordem: string | number | null
   an_obs: string
@@ -91,8 +85,6 @@ export interface IFormVenda {
 
 export interface IManutVendaDialogProps extends IDialogProps {
   order?: IAdmOrdemServico | null
-}
-
-export interface ISaleDetailsDialogProps extends IDialogProps {
-  sale: IAdmVenda | null
+  sale?: IAdmVenda | null
+  readOnly?: boolean
 }

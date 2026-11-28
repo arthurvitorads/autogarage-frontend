@@ -103,18 +103,6 @@ export function removeItem(orderId: TServiceOrderCode, itemId: TServiceOrderCode
   })
 }
 
-export function updateItemTime(
-  orderId: TServiceOrderCode,
-  itemId: TServiceOrderCode,
-  action: 'INICIAR' | 'PAUSAR' | 'FINALIZAR',
-) {
-  return apiRequest<TItemOrdemServico>('/ordensServico/itens/manut/tempo', {
-    cn_ordem: orderId,
-    cn_item: itemId,
-    acao: action,
-  })
-}
-
 export function getOrdersPage(
   page: number,
   limit: number,
@@ -125,7 +113,7 @@ export function getOrdersPage(
 }
 
 export function moveOrder(orderId: TServiceOrderCode, action: TServiceOrderAction, reason: string) {
-  return apiRequest<IAdmOrdemServico>('/ordensServico/manut/movimentar', {
+  return apiRequest<IAdmOrdemServico>('/ordensServico/movimentar/manut', {
     cn_ordem: orderId,
     acao: action,
     an_motivo_cancelamento: reason,

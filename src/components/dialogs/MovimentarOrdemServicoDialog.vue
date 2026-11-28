@@ -80,7 +80,6 @@ async function confirmAction(values: IMoveOrderForm) {
     :style="{ width: '34rem', maxWidth: '95vw' }"
   >
     <p class="mb-4">Deseja realizar o processo?</p>
-    <p class="text-surface-500 mb-4">O.S. #{{ order?.nu_numero }} — {{ order?.an_cliente }}</p>
     <FormPage
       ref="formRef"
       :modelValues="formData"
@@ -111,12 +110,12 @@ async function confirmAction(values: IMoveOrderForm) {
     </FormPage>
     <template #footer>
       <Button
-        label="Não"
+        label="Cancelar"
         severity="secondary"
         :disabled="loading"
         @click="emit('update:visible', false)"
       />
-      <Button label="Sim, confirmar" :loading="loading" @click="formRef?.submit()" />
+      <Button label="Confirmar" :loading="loading" @click="formRef?.submit()" />
     </template>
   </Dialog>
 </template>

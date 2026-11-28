@@ -4,7 +4,7 @@ import type { IDialogProps } from '@/interface/dialog'
 import type { ITipoPessoa } from '@/interface/enum'
 
 export type TServiceOrderStatus = 'ABERTO' | 'EM_ANDAMENTO' | 'FINALIZADO' | 'CANCELADO'
-export type TServiceOrderAction = 'INICIAR' | 'FINALIZAR' | 'CANCELAR'
+export type TServiceOrderAction = 'INICIAR' | 'FINALIZAR' | 'CANCELAR' | 'REABRIR'
 
 export type TServiceOrderCode = string | number
 

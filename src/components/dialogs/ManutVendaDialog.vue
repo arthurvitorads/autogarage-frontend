@@ -1,398 +1,585 @@
 <script setup lang="ts">
-import type { IManutVendaDialogProps } from '@/interface/pages/VendaPage'
-import type { IAdmVenda } from '@/interface/tables'
+import { computed, reactive, ref, watch } from 'vue'
+import Button from 'primevue/button'
+import Dialog from 'primevue/dialog'
+import Fieldset from 'primevue/fieldset'
 import FloatLabel from 'primevue/floatlabel'
-import { SaleModel } from '@/models/sale.model'
-import type { IFormVenda } from '@/interface/pages/VendaPage'
-import { computed, reactive, ref, toRefs, watch } from 'vue'
-import { storeToRefs } from 'pinia'
+import InputText from 'primevue/inputtext'
+import CampoValor from '@/components/field/CampoValor.vue'
+import ManutPessoaDialog from '@/components/dialogs/ManutPessoaDialog.vue'
 import Select from 'primevue/select'
+import SelectButton from 'primevue/selectbutton'
 import InputNumber from 'primevue/inputnumber'
 import Textarea from 'primevue/textarea'
-import Button from 'primevue/button'
-import Fieldset from 'primevue/fieldset'
-import DataTable from 'primevue/datatable'
-import Column from 'primevue/column'
-import Dialog from 'primevue/dialog'
-
+import GridPage from '@/components/pages/GridPage.vue'
+import type { IAdmVenda, ICadPessoa } from '@/interface/tables'
 import type {
-  IFormItemVenda,
-  IManutItemVenda,
-  TBillableOrder,
+  IManutVendaDialogProps,
+  ISaleDraftItem,
   TSaleCustomer,
 } from '@/interface/pages/VendaPage'
-import { getCatalogItemOptions } from '@/services/catalogo.service'
-import { validateFormFields } from '@/services/form-validation.service'
-import config from '@/config/VendaPageConfig.json'
-import { getCustomers } from '@/services/ordem-api.service'
 import type { IClienteOrdemServico } from '@/interface/pages/OrdemServicoPage'
-import { useUtilStore } from '@/stores/util.store'
-import { useAppToast } from '@/services/toast.service'
-import { createSale, getBillableOrders, getSaleCustomer } from '@/services/faturamento.service'
+import { SaleModel } from '@/models/sale.model'
+import { getCustomers } from '@/services/ordem-api.service'
+import { getCatalogItemOptions } from '@/services/catalogo.service'
 import {
-  calcularTotalItemOrdem as calculateItemTotal,
-  formatCurrencyOrdem as formatOrderCurrency,
-} from '@/services/ordem-servico.service'
+  createSale,
+  faturarVenda,
+  getSaleCustomer,
+  statusVenda,
+} from '@/services/faturamento.service'
+import { calcularTotalItemOrdem, formatCurrencyOrdem } from '@/services/ordem-servico.service'
+import { formatDateTime, maskCpf, maskCnpj, maskTelefone } from '@/services/util.service'
+import { useAppToast } from '@/services/toast.service'
+import { useConfirmacao } from '@/composables/useConfirmacao'
+import { useUtilStore } from '@/stores/util.store'
+import config from '@/config/VendaPageConfig.json'
 
 const props = defineProps<IManutVendaDialogProps>()
-const formData = reactive<IFormVenda>(SaleModel.createForm())
-const { ca_origem, cn_pessoa, cn_ordem, an_obs, ca_chave_requisicao, itens } = toRefs(formData)
 const emit = defineEmits<{ 'update:visible': [visible: boolean]; saved: [venda: IAdmVenda] }>()
-const catalog = ref<Awaited<ReturnType<typeof getCatalogItemOptions>>['dados'] | null>(null)
-const customers = ref<IClienteOrdemServico[]>([])
-const customerLabel = (person: IClienteOrdemServico) =>
-  person.an_nome ?? person.an_razao_social ?? ''
-const orders = ref<TBillableOrder[]>([])
-const { setLoading, normalizeError } = useUtilStore()
-const { loading } = storeToRefs(useUtilStore())
+const { canWrite, setLoading, normalizeError } = useUtilStore()
 const { showError, showWarn, showSuccess } = useAppToast()
-
-const customer = ref<TSaleCustomer | null>(null)
-
-const saving = ref(false)
-const loadingData = ref(false)
-const loadError = ref('')
-const item = reactive<IFormItemVenda>(SaleModel.createItem())
-const originOptions = [
-  { label: 'Venda avulsa', value: 'DIRETA' },
-  { label: 'Por ordem de serviço', value: 'ORDEM_SERVICO' },
+const confirmar = useConfirmacao()
+const vendaAtual = ref<IAdmVenda | null>(null)
+const formData = reactive(SaleModel.createForm())
+const item = reactive(SaleModel.createItem())
+const itemVisible = ref(false)
+const pessoaVisible = ref(false)
+const codigoProduto = ref('')
+const linhaEditando = ref<ISaleDraftItem | null>(null)
+const catalogo = ref<Awaited<ReturnType<typeof getCatalogItemOptions>>['dados'] | null>(null)
+const clientes = ref<IClienteOrdemServico[]>([])
+const cliente = ref<TSaleCustomer | null>(null)
+const carregando = ref(false)
+const gravando = ref(false)
+const editavel = computed(
+  () => !props.readOnly && (!vendaAtual.value || vendaAtual.value.ca_status === 'ABERTA'),
+)
+const numeroOrdem = computed(() => vendaAtual.value?.nu_ordem ?? props.order?.nu_numero)
+const tipoItem = [
+  { label: 'Produto', value: 'PROD' },
+  { label: 'Serviço', value: 'SERV' },
 ]
-const itemTypes = [
-  { label: 'Produto', value: 'PRODUTO' },
-  { label: 'Serviço', value: 'SERVICO' },
-]
-const availableOrders = computed(() =>
-  orders.value.map((order) => ({
-    ...order,
-    an_label: 'O.S. ' + order.nu_numero + ' — ' + order.an_cliente,
+const grupos = [
+  {
+    tipo: 'PROD',
+    titulo: 'Produtos',
+    desconto: 'vl_desconto_prod',
+    acrescimo: 'vl_acrescimo_prod',
+  },
+  {
+    tipo: 'SERV',
+    titulo: 'Serviços',
+    desconto: 'vl_desconto_serv',
+    acrescimo: 'vl_acrescimo_serv',
+  },
+] as const
+const opcoesCliente = computed(() =>
+  clientes.value.map((pessoa) => ({
+    id: pessoa.cn_pessoa,
+    nome: pessoa.an_nome ?? pessoa.an_razao_social ?? '',
   })),
 )
-const selectedOrder = computed(
+const referencias = computed(() =>
+  item.ca_tipo === 'PROD' ? (catalogo.value?.produtos ?? []) : (catalogo.value?.servicos ?? []),
+)
+const campoReferencia = computed(() => (item.ca_tipo === 'PROD' ? 'cn_produto' : 'cn_servico'))
+const referencia = computed(() =>
+  referencias.value.find(
+    (registro) => registro[campoReferencia.value] === item[campoReferencia.value],
+  ),
+)
+const linhas = computed(() => formData.itens.map((data, indice) => ({ ...data, indice })))
+const totais = computed(() =>
+  grupos.map((grupo) => {
+    const subtotal = formData.itens
+      .filter((linha) => linha.ca_tipo === grupo.tipo)
+      .reduce((soma, linha) => soma + Math.round(linha.vl_total * 100), 0)
+    const total =
+      subtotal +
+      Math.round((formData[grupo.acrescimo] || 0) * 100) -
+      Math.round((formData[grupo.desconto] || 0) * 100)
+    return { ...grupo, subtotal: subtotal / 100, total: total / 100 }
+  }),
+)
+const totalVenda = computed(() => totais.value.reduce((soma, grupo) => soma + grupo.total, 0))
+const nomeCliente = computed(
   () =>
-    props.order ??
-    orders.value.find((order) => String(order.cn_ordem) === String(cn_ordem.value)) ??
-    null,
+    cliente.value?.an_nome ??
+    cliente.value?.an_razao_social ??
+    opcoesCliente.value.find((pessoa) => String(pessoa.id) === String(formData.cn_pessoa))?.nome ??
+    vendaAtual.value?.an_cliente ??
+    props.order?.an_cliente ??
+    '',
 )
-const references = computed(
-  () => (item.ca_tipo === 'PRODUTO' ? catalog.value?.produtos : catalog.value?.servicos) ?? [],
-)
-const referenceField = computed(() => (item.ca_tipo === 'PRODUTO' ? 'cn_produto' : 'cn_servico'))
-const selectedReference = computed(() =>
-  references.value.find((option) => option[referenceField.value] === item[referenceField.value]),
-)
-const rows = computed(() =>
-  ca_origem.value === 'ORDEM_SERVICO' ? (selectedOrder.value?.itens ?? []) : itens.value,
-)
-const total = computed(
-  () => rows.value.reduce((soma, linha) => soma + Math.round(linha.vl_total * 100), 0) / 100,
-)
-let customerRequestId = 0
-watch([cn_pessoa, cn_ordem], async ([code, order]) => {
-  const requestId = ++customerRequestId
-  customer.value = null
-  if (!code) return
-  try {
-    const { dados: data } = await getSaleCustomer(
-      code,
-      ca_origem.value === 'ORDEM_SERVICO' ? (order ?? undefined) : undefined,
-    )
-    if (requestId === customerRequestId) customer.value = data
-  } catch (error) {
-    if (requestId === customerRequestId) showError(normalizeError(error))
-  }
+const documento = computed(() => {
+  const doc =
+    cliente.value?.ca_cpf || cliente.value?.ca_cnpj || vendaAtual.value?.ca_documento || ''
+  return doc.replace(/\D/g, '').length === 11 ? maskCpf(doc) : maskCnpj(doc)
 })
-watch([ca_origem, selectedOrder], () => {
-  if (ca_origem.value === 'ORDEM_SERVICO') cn_pessoa.value = selectedOrder.value?.cn_pessoa ?? null
+const endereco = computed(() => {
+  const dados = cliente.value?.endereco
+  if (!dados) return vendaAtual.value?.an_endereco ?? ''
+  return [dados.an_logradouro, dados.an_numero, dados.an_cidade, dados.estado?.ca_uf]
+    .filter(Boolean)
+    .join(', ')
 })
-watch(ca_origem, (value) => {
-  if (value === 'DIRETA') cn_pessoa.value = null
-})
-function handleTipoItem() {
+
+function limparItem() {
+  codigoProduto.value = ''
+  Object.assign(item, SaleModel.createItem(), { ca_tipo: item.ca_tipo })
+  linhaEditando.value = null
+}
+
+function trocarTipo() {
+  codigoProduto.value = ''
   item.cn_produto = null
   item.cn_servico = null
   item.vl_unitario = 0
 }
 
-function handleReferencia() {
-  item.vl_unitario = selectedReference.value?.vl_preco ?? 0
+function selecionaReferencia(id: number | null) {
+  item[campoReferencia.value] = id
+  item.vl_unitario = referencia.value?.vl_preco ?? 0
 }
 
-async function loadData() {
-  loadingData.value = true
-  loadError.value = ''
+function pesquisarCodigo() {
+  const codigo = codigoProduto.value.trim().toUpperCase()
+  if (!codigo) return
+  const produtos = catalogo.value?.produtos ?? []
+  const produto =
+    produtos.find((registro) => registro.an_referencia?.trim().toUpperCase() === codigo) ??
+    produtos.find((registro) => String(registro.cn_produto) === codigo)
+  if (produto?.cn_produto === undefined) {
+    showWarn('Registro não localizado')
+    focarCodigo()
+    return
+  }
+  selecionaReferencia(produto.cn_produto)
+}
+
+function focarCodigo() {
+  const campo = document.querySelector<HTMLInputElement>('#venda-item-codigo')
+  campo?.focus()
+  campo?.select()
+}
+
+function abrirItem() {
+  limparItem()
+  itemVisible.value = true
+}
+
+watch(itemVisible, (visible) => {
+  if (!visible) limparItem()
+})
+
+function selecionarPessoa(pessoa: ICadPessoa) {
+  if (!pessoa.bo_sts_reg || !pessoa.bo_categ_cliente) return
+  if (!clientes.value.some((cliente) => String(cliente.cn_pessoa) === String(pessoa.cn_pessoa))) {
+    const { cn_pessoa, ca_tipo, an_nome, an_razao_social, ca_cpf, ca_cnpj } = pessoa
+    clientes.value.push({ cn_pessoa, ca_tipo, an_nome, an_razao_social, ca_cpf, ca_cnpj })
+  }
+  formData.cn_pessoa = pessoa.cn_pessoa
+}
+
+function aplicarItem() {
+  const atual = linhaEditando.value
+  const nome =
+    referencia.value?.an_nome ??
+    (atual?.ca_tipo === item.ca_tipo &&
+    atual.cn_produto === item.cn_produto &&
+    atual.cn_servico === item.cn_servico
+      ? atual.an_descr
+      : '')
+  if (
+    !nome ||
+    !item.qt_quantidade ||
+    item.qt_quantidade < 0 ||
+    item.vl_unitario === null ||
+    item.vl_unitario < 0
+  ) {
+    showWarn('Informe o item, a quantidade e o preço unitário.')
+    return
+  }
   try {
-    if (props.order) return
-    const [itemOptions, clientOptions, billableOrders] = await Promise.all([
-      getCatalogItemOptions(),
-      getCustomers(),
-      getBillableOrders(),
-    ])
-    catalog.value = itemOptions.dados
-    customers.value = clientOptions.dados
-    orders.value = billableOrders
+    const dados: ISaleDraftItem = {
+      ...item,
+      qt_quantidade: item.qt_quantidade,
+      vl_unitario: item.vl_unitario,
+      an_descr: nome,
+      vl_total: calcularTotalItemOrdem(item.qt_quantidade, item.vl_unitario),
+    }
+    const indice = atual ? formData.itens.indexOf(atual) : -1
+    if (indice >= 0) formData.itens.splice(indice, 1, dados)
+    else formData.itens.push(dados)
+    limparItem()
+    if (atual) itemVisible.value = false
+    else focarCodigo()
   } catch (error) {
-    loadError.value = normalizeError(error)
+    showError(normalizeError(error))
+  }
+}
+
+function acaoItem({ action, data }: { action: string; data: ISaleDraftItem & { indice: number } }) {
+  const linha = formData.itens[data.indice]
+  if (!linha) return
+  if (action === 'edit') {
+    linhaEditando.value = linha
+    Object.assign(item, linha)
+    codigoProduto.value = ''
+    itemVisible.value = true
+  } else if (action === 'remove') {
+    if (linhaEditando.value === linha) limparItem()
+    formData.itens.splice(data.indice, 1)
+  }
+}
+
+async function gravar() {
+  if (!editavel.value || gravando.value || carregando.value) return
+  if (formData.cn_pessoa === null || !formData.itens.length) {
+    showWarn('Selecione o cliente e adicione pelo menos um item.')
+    return
+  }
+  if (linhaEditando.value) {
+    showWarn('Confirme a edição do item antes de continuar.')
+    return
+  }
+  if (totais.value.some((grupo) => grupo.total < 0)) {
+    showWarn('O desconto excede o valor do grupo de itens.')
+    return
+  }
+  const venda = vendaAtual.value
+  if (venda && !(await confirmar())) return
+  gravando.value = true
+  setLoading(true)
+  try {
+    const { cn_pessoa, cn_ordem, ca_chave_requisicao, an_obs, itens, ...ajustes } = formData
+    const entrada = {
+      cn_pessoa,
+      cn_ordem,
+      an_obs: an_obs.trim(),
+      ...ajustes,
+      itens: itens.map(({ ca_tipo, cn_produto, cn_servico, qt_quantidade, vl_unitario }) => ({
+        ca_tipo,
+        cn_produto,
+        cn_servico,
+        qt_quantidade,
+        vl_unitario,
+      })),
+    }
+    const { dados } = venda
+      ? await faturarVenda(venda.cn_venda, entrada)
+      : await createSale({ ...entrada, ca_chave_requisicao })
+    vendaAtual.value = dados
+    Object.assign(formData, SaleModel.createForm(null, dados))
+    limparItem()
+    emit('saved', dados)
+    showSuccess('Processo realizado com sucesso.')
+  } catch (error) {
+    showError(normalizeError(error))
   } finally {
-    loadingData.value = false
+    setLoading(false)
+    gravando.value = false
   }
 }
 
 watch(
   () => props.visible,
-  async (visible) => {
+  async (visible, _, onCleanup) => {
     if (!visible) return
-    Object.assign(formData, SaleModel.createForm(props.order))
+    vendaAtual.value = props.sale ?? null
+    Object.assign(formData, SaleModel.createForm(props.order, props.sale))
     Object.assign(item, SaleModel.createItem())
-    await loadData()
+    linhaEditando.value = null
+    itemVisible.value = false
+    catalogo.value = null
+    clientes.value = []
+    if (!editavel.value) return
+    let atual = true
+    onCleanup(() => {
+      atual = false
+    })
+    carregando.value = true
+    setLoading(true)
+    try {
+      const [opcoes, pessoas] = await Promise.all([
+        getCatalogItemOptions(),
+        formData.cn_ordem === null ? getCustomers() : null,
+      ])
+      if (atual) {
+        catalogo.value = opcoes.dados
+        clientes.value = pessoas?.dados ?? []
+      }
+    } catch (error) {
+      if (atual) showError(normalizeError(error))
+    } finally {
+      if (atual) carregando.value = false
+      setLoading(false)
+    }
   },
+  { immediate: true },
 )
 
-function addItem() {
-  const errors = validateFormFields(config.itemFields, { ...item })
-  if (Object.keys(errors).length) {
-    showWarn('Selecione um item e informe a quantidade e o preço unitário.')
-    return
-  }
-
+watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, onCleanup) => {
+  cliente.value = null
+  if (!visible || id === null || !editavel.value) return
+  let atual = true
+  onCleanup(() => {
+    atual = false
+  })
   try {
-    const reference = selectedReference.value
-    if (!reference) throw new Error('Selecione um item.')
-    const lineTotal = calculateItemTotal(item.qt_quantidade!, item.vl_unitario!)
-    itens.value.push({
-      ca_tipo: item.ca_tipo,
-      cn_produto: item.cn_produto,
-      cn_servico: item.cn_servico,
-      qt_quantidade: item.qt_quantidade!,
-      vl_unitario: item.vl_unitario!,
-      an_descr: reference.an_nome,
-      vl_total: lineTotal,
-    })
+    const { dados } = await getSaleCustomer(id, formData.cn_ordem ?? undefined)
+    if (atual) cliente.value = dados
   } catch (error) {
-    showError(normalizeError(error))
+    if (atual) showError(normalizeError(error))
   }
-}
-
-async function save() {
-  if (saving.value || loadingData.value) return
-  const errors = validateFormFields(config.fields, { ...formData })
-  if (errors.cn_ordem) {
-    showWarn('Selecione uma O.S. finalizada.')
-    return
-  }
-  if (Object.keys(errors).length || !customer.value || !rows.value.length || !cn_pessoa.value) {
-    showWarn('Selecione o cliente e adicione pelo menos um item.')
-    return
-  }
-  if (
-    ca_origem.value === 'ORDEM_SERVICO' &&
-    (!selectedOrder.value || selectedOrder.value.ca_status !== 'FINALIZADO')
-  ) {
-    showWarn('Selecione uma O.S. finalizada.')
-    return
-  }
-  saving.value = true
-  setLoading(true)
-  try {
-    const { dados: data } = await createSale({
-      cn_pessoa: cn_pessoa.value,
-      ca_chave_requisicao: ca_chave_requisicao.value,
-      an_obs: an_obs.value,
-      ...(ca_origem.value === 'ORDEM_SERVICO'
-        ? { cn_ordem: selectedOrder.value!.cn_ordem }
-        : { itens: itens.value.map(({ an_descr, vl_total, ...data }) => data) }),
-    })
-    showSuccess('Processo realizado com sucesso.')
-    emit('saved', data)
-    emit('update:visible', false)
-  } catch (error) {
-    showError(normalizeError(error))
-  } finally {
-    saving.value = false
-    setLoading(false)
-  }
-}
+})
 </script>
 
 <template>
   <Dialog
     :visible="visible"
-    header="Registrar venda"
+    :header="!editavel ? 'Detalhes da venda' : vendaAtual ? 'Faturar venda' : 'Registrar venda'"
     modal
-    :style="{ width: '82rem', maxWidth: '95vw', maxHeight: '90vh' }"
+    contentClass="flex min-h-0 flex-1 flex-col gap-3"
+    :style="{ width: '84rem', maxWidth: '96vw', height: 'min(56rem, 96dvh)' }"
     @update:visible="emit('update:visible', $event)"
   >
-    <div class="flex flex-col gap-4">
-      <p v-if="loadingData">Carregando dados da venda...</p>
-      <div v-if="loadError" role="alert" class="flex gap-3 items-center">
-        <p>{{ loadError }}</p>
-        <Button label="Tentar novamente" severity="secondary" @click="loadData" />
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <FloatLabel variant="on" class="m-[4px]">
-          <Select
-            inputId="venda-ca_origem"
-            v-model="ca_origem"
-            name="ca_origem"
-            :options="originOptions"
-            optionLabel="label"
-            optionValue="value"
-            :disabled="!!order || saving"
-            aria-label="Origem da venda"
-            fluid
-          />
-          <label for="venda-ca_origem">Origem da venda</label>
-        </FloatLabel>
-        <FloatLabel variant="on" class="m-[4px]" v-if="ca_origem === 'ORDEM_SERVICO' && !order">
-          <Select
-            inputId="venda-cn_ordem"
-            v-model="cn_ordem"
-            name="cn_ordem"
-            :options="availableOrders"
-            optionLabel="an_label"
-            optionValue="cn_ordem"
-            filter
-            aria-label="Ordem de serviço"
-            fluid
-          />
-          <label for="venda-cn_ordem">Ordem de serviço</label>
-        </FloatLabel>
-        <FloatLabel variant="on" class="m-[4px]" v-if="ca_origem === 'DIRETA'">
-          <Select
-            inputId="venda-cn_pessoa"
-            v-model="cn_pessoa"
-            name="cn_pessoa"
-            :options="customers"
-            :optionLabel="customerLabel"
-            :filterFields="['an_nome', 'an_razao_social']"
-            optionValue="cn_pessoa"
-            filter
-            aria-label="Cliente da venda"
-            fluid
-          />
-          <label for="venda-cn_pessoa">Cliente da venda</label>
-        </FloatLabel>
-      </div>
-      <Fieldset legend="Cliente">
-        <div v-if="customer" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <p class="font-semibold">{{ customer.an_nome || customer.an_razao_social }}</p>
-          <p>{{ customer.ca_cpf || customer.ca_cnpj }}</p>
-          <p>{{ customer.an_email }}</p>
-          <p>{{ customer.an_telefone }}</p>
-          <p v-if="customer.endereco" class="sm:col-span-2">
-            {{ customer.endereco.an_logradouro }}, {{ customer.endereco.an_numero }} —
-            {{ customer.endereco.an_cidade
-            }}{{ customer.endereco.estado ? '/' + customer.endereco.estado.ca_uf : '' }}
-          </p>
+    <div v-if="numeroOrdem || vendaAtual" class="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+      <span v-if="numeroOrdem"><b>O.S.</b> #{{ String(numeroOrdem).padStart(6, '0') }}</span>
+      <span v-if="vendaAtual"
+        ><b>Venda</b> #{{ String(vendaAtual.nu_numero).padStart(6, '0') }}</span
+      >
+      <span v-if="vendaAtual"
+        ><b>Status</b>
+        {{ statusVenda.find(({ value }) => value === vendaAtual?.ca_status)?.label }}</span
+      >
+      <span v-if="vendaAtual?.dt_faturamento"
+        ><b>Dt. faturamento</b> {{ formatDateTime(vendaAtual.dt_faturamento) }}</span
+      >
+    </div>
+    <Fieldset legend="Dados do cliente">
+      <dl
+        class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+        :class="{ 'opacity-50': formData.cn_pessoa === null }"
+      >
+        <div class="min-w-0">
+          <dt class="text-sm text-surface-500">Nome</dt>
+          <dd class="min-h-5 break-words">{{ nomeCliente }}</dd>
         </div>
-        <p v-else>Selecione um cliente para conferir as informações.</p>
-      </Fieldset>
-      <Fieldset legend="Itens">
-        <div v-if="ca_origem === 'DIRETA'" class="flex flex-wrap gap-2 mb-4 items-end">
-          <FloatLabel variant="on" class="m-[4px]">
-            <Select
-              inputId="venda-item-ca_tipo"
-              v-model="item.ca_tipo"
-              name="ca_tipo"
-              @change="handleTipoItem"
-              :options="itemTypes"
-              optionLabel="label"
-              optionValue="value"
-              aria-label="Tipo do item"
-              fluid
-            />
-            <label for="venda-item-ca_tipo">Tipo do item</label>
-          </FloatLabel>
-          <FloatLabel variant="on" class="m-[4px] min-w-64">
-            <Select
-              :inputId="'venda-item-' + referenceField"
-              :name="referenceField"
-              v-model="item[referenceField]"
-              @change="handleReferencia"
-              :options="references"
-              optionLabel="an_nome"
-              :optionValue="referenceField"
-              filter
-              aria-label="Produto ou serviço"
-              fluid
-            />
-            <label :for="'venda-item-' + referenceField">Produto ou serviço</label>
-          </FloatLabel>
-          <FloatLabel variant="on" class="m-[4px]">
-            <InputNumber
-              inputId="venda-quantidade"
-              v-model="item.qt_quantidade"
-              name="qt_quantidade"
-              :min="0.001"
-              :maxFractionDigits="3"
-              class="w-32"
-              aria-label="Quantidade"
-            />
-            <label for="venda-quantidade">Quantidade</label>
-          </FloatLabel>
-          <FloatLabel variant="on" class="m-[4px]">
-            <InputNumber
-              inputId="venda-preco-unitario"
-              v-model="item.vl_unitario"
-              name="vl_unitario"
-              :min="0"
-              :max="999999999.99"
-              mode="currency"
-              currency="BRL"
-              locale="pt-BR"
-              class="w-40"
-              aria-label="Preço unitário"
-            />
-            <label for="venda-preco-unitario">Preço unitário</label>
-          </FloatLabel>
-          <Button icon="pi pi-plus" label="Adicionar" @click="addItem" />
+        <div>
+          <dt class="text-sm text-surface-500">Documento</dt>
+          <dd class="min-h-5">{{ documento }}</dd>
         </div>
-        <DataTable :value="rows" size="small" scrollable tableStyle="min-width: 45rem">
-          <Column field="an_descr" header="Descrição" />
-          <Column field="ca_tipo" header="Tipo" />
-          <Column field="qt_quantidade" header="Quantidade" />
-          <Column header="Unitário" :bodyStyle="{ textAlign: 'end' }"
-            ><template #body="{ data }">{{
-              formatOrderCurrency(data.vl_unitario)
-            }}</template></Column
-          >
-          <Column header="Total" :bodyStyle="{ textAlign: 'end' }"
-            ><template #body="{ data }">{{ formatOrderCurrency(data.vl_total) }}</template></Column
-          >
-          <Column v-if="ca_origem === 'DIRETA'" header="Ações">
-            <template #body="{ index }">
-              <Button
-                icon="pi pi-trash"
-                severity="danger"
-                text
-                aria-label="Remover item"
-                @click="itens.splice(index, 1)"
+        <div>
+          <dt class="text-sm text-surface-500">Telefone</dt>
+          <dd class="min-h-5">
+            {{ maskTelefone(cliente?.an_telefone ?? vendaAtual?.an_telefone ?? '') }}
+          </dd>
+        </div>
+        <div class="min-w-0">
+          <dt class="text-sm text-surface-500">E-mail</dt>
+          <dd class="min-h-5 break-words">{{ cliente?.an_email ?? vendaAtual?.an_email }}</dd>
+        </div>
+        <div class="min-w-0 sm:col-span-2">
+          <dt class="text-sm text-surface-500">Endereço</dt>
+          <dd class="min-h-5 break-words">{{ endereco }}</dd>
+        </div>
+      </dl>
+    </Fieldset>
+    <GridPage
+      class="min-h-28 flex-1"
+      :items="linhas"
+      data-key="indice"
+      :columns="config.itemColumns"
+      :actions="editavel ? config.itemActions : []"
+      scroll-height="flex"
+      table-min-width="36rem"
+      row-group-mode="subheader"
+      group-rows-by="ca_tipo"
+      sort-field="ca_tipo"
+      :sort-order="1"
+      @action="acaoItem"
+    >
+      <template v-if="editavel" #header>
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <div v-if="formData.cn_ordem === null" class="mr-auto flex w-full max-w-lg gap-2">
+            <FloatLabel variant="on" class="min-w-0 flex-1">
+              <Select
+                inputId="venda-cliente"
+                v-model="formData.cn_pessoa"
+                :options="opcoesCliente"
+                optionLabel="nome"
+                optionValue="id"
+                filter
+                fluid
               />
-            </template>
-          </Column>
-        </DataTable>
-        <p class="text-right font-bold mt-3">Total: {{ formatOrderCurrency(total) }}</p>
-      </Fieldset>
-      <FloatLabel variant="on" class="m-[4px]">
-        <Textarea id="venda-observacao" v-model="an_obs" name="an_obs" rows="2" fluid />
-        <label for="venda-observacao">Observações</label>
-      </FloatLabel>
+              <label for="venda-cliente">Cliente</label>
+            </FloatLabel>
+            <Button
+              v-if="canWrite('CADASTROS')"
+              type="button"
+              icon="pi pi-plus"
+              aria-label="Cadastrar cliente"
+              @click="pessoaVisible = true"
+            />
+          </div>
+          <Button
+            type="button"
+            label="Adicionar"
+            icon="pi pi-plus"
+            :disabled="carregando"
+            @click="abrirItem"
+          />
+        </div>
+      </template>
+      <template #groupheader="{ data }"
+        ><span class="font-semibold text-primary">{{
+          data.ca_tipo === 'PROD' ? 'Produtos' : 'Serviços'
+        }}</span></template
+      >
+      <template #cell-ca_tipo="{ data }">{{
+        data.ca_tipo === 'PROD' ? 'Produto' : 'Serviço'
+      }}</template>
+      <template #cell-qt_quantidade="{ data }">{{
+        data.qt_quantidade.toLocaleString('pt-BR', { maximumFractionDigits: 3 })
+      }}</template>
+      <template #cell-vl_unitario="{ data }">{{ formatCurrencyOrdem(data.vl_unitario) }}</template>
+      <template #cell-vl_total="{ data }">{{ formatCurrencyOrdem(data.vl_total) }}</template>
+    </GridPage>
+    <div class="grid gap-3 border-t border-surface-200 pt-3 lg:grid-cols-3">
+      <section
+        v-for="grupo in totais"
+        :key="grupo.tipo"
+        class="rounded border border-surface-200 p-2"
+      >
+        <p class="mb-1 flex justify-between gap-2 font-medium">
+          {{ grupo.titulo }} <span>{{ formatCurrencyOrdem(grupo.total) }}</span>
+        </p>
+        <div class="grid grid-cols-2 gap-2">
+          <div
+            v-for="ajuste in [
+              { campo: grupo.desconto, titulo: 'Desconto' },
+              { campo: grupo.acrescimo, titulo: 'Acréscimo' },
+            ]"
+            :key="ajuste.campo"
+          >
+            <label :for="'venda-' + ajuste.campo" class="block text-sm">{{ ajuste.titulo }}</label>
+            <CampoValor
+              v-if="editavel"
+              :id="'venda-' + ajuste.campo"
+              :modelValue="formData[ajuste.campo]"
+              @update:modelValue="formData[ajuste.campo] = $event ?? 0"
+              fluid
+            />
+            <p v-else>{{ formatCurrencyOrdem(formData[ajuste.campo]) }}</p>
+          </div>
+        </div>
+      </section>
+      <div>
+        <label for="venda-obs" class="block text-sm">Observação</label>
+        <Textarea
+          id="venda-obs"
+          v-model="formData.an_obs"
+          :readonly="!editavel"
+          rows="2"
+          maxlength="4000"
+          class="resize-none"
+          fluid
+        />
+      </div>
     </div>
     <template #footer>
-      <div class="flex w-full justify-end gap-2 border-t border-surface-200 pt-4">
+      <div class="flex w-full flex-wrap items-center gap-2">
+        <strong class="mr-auto">Total {{ formatCurrencyOrdem(totalVenda) }}</strong>
         <Button
-          type="button"
-          label="Cancelar"
+          label="Fechar"
           severity="secondary"
+          :disabled="gravando"
           @click="emit('update:visible', false)"
         />
         <Button
-          type="button"
-          label="Gravar"
-          :disabled="saving || loadingData || !!loadError || loading"
-          :loading="loading"
-          @click="save"
+          v-if="editavel"
+          :label="vendaAtual ? 'Faturar' : 'Gravar'"
+          :loading="gravando"
+          :disabled="carregando"
+          @click="gravar"
         />
       </div>
     </template>
   </Dialog>
+  <Dialog
+    v-model:visible="itemVisible"
+    :header="linhaEditando ? 'Editar item da venda' : 'Adicionar produto ou serviço'"
+    modal
+    :style="{ width: '55rem', maxWidth: '95vw' }"
+    @show="focarCodigo"
+  >
+    <Fieldset legend="Dados do item">
+      <div class="grid grid-cols-12 gap-x-4 gap-y-5">
+        <div class="col-span-12">
+          <span id="venda-item-tipo" class="mb-1 block text-sm">Tipo</span>
+          <SelectButton
+            v-model="item.ca_tipo"
+            :options="tipoItem"
+            optionLabel="label"
+            optionValue="value"
+            :allowEmpty="false"
+            aria-labelledby="venda-item-tipo"
+            @change="trocarTipo"
+          />
+        </div>
+        <FloatLabel v-if="item.ca_tipo === 'PROD'" variant="on" class="col-span-12 sm:col-span-3">
+          <InputText
+            id="venda-item-codigo"
+            v-model="codigoProduto"
+            fluid
+            @keydown.enter.prevent.stop="pesquisarCodigo"
+          />
+          <label for="venda-item-codigo">Código do produto</label>
+        </FloatLabel>
+        <FloatLabel
+          variant="on"
+          class="col-span-12"
+          :class="item.ca_tipo === 'PROD' ? 'sm:col-span-9' : ''"
+        >
+          <Select
+            inputId="venda-item-referencia"
+            :modelValue="item[campoReferencia]"
+            :options="referencias"
+            optionLabel="an_nome"
+            :optionValue="campoReferencia"
+            filter
+            fluid
+            @update:modelValue="selecionaReferencia"
+          />
+          <label for="venda-item-referencia">{{
+            item.ca_tipo === 'PROD' ? 'Produto' : 'Serviço'
+          }}</label>
+        </FloatLabel>
+        <FloatLabel variant="on" class="col-span-12 sm:col-span-6">
+          <InputNumber
+            inputId="venda-item-quantidade"
+            v-model="item.qt_quantidade"
+            inputClass="text-right"
+            :min="0"
+            :max="999999999.999"
+            :maxFractionDigits="3"
+            locale="pt-BR"
+            fluid
+          />
+          <label for="venda-item-quantidade">Quantidade</label>
+        </FloatLabel>
+        <FloatLabel variant="on" class="col-span-12 sm:col-span-6">
+          <CampoValor id="venda-item-valor" v-model="item.vl_unitario" fluid />
+          <label for="venda-item-valor">Vl. unitário</label>
+        </FloatLabel>
+      </div>
+    </Fieldset>
+    <template #footer>
+      <Button label="Fechar" severity="secondary" @click="itemVisible = false" />
+      <Button label="Gravar" @click="aplicarItem" />
+    </template>
+  </Dialog>
+  <ManutPessoaDialog v-model:visible="pessoaVisible" @on-save="selecionarPessoa" />
 </template>
