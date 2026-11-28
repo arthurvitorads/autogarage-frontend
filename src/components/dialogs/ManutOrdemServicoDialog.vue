@@ -73,7 +73,7 @@ const emit = defineEmits<{
 const orderStore = useServiceOrderStore()
 const { clientes: customers, classificacoes: classifications } = storeToRefs(orderStore)
 const { saveOrdem: saveOrder } = orderStore
-const { normalizeError, setLoading, canRead, canWrite } = useUtilStore()
+const { normalizeError, setLoading, canWrite } = useUtilStore()
 const { loading } = storeToRefs(useUtilStore())
 const { showSuccess, showError, showWarn } = useAppToast()
 const confirmAction = useConfirmation()
@@ -390,7 +390,8 @@ function validateForm(values: IFormOrdemServico) {
     errors.cn_pessoa = 'Selecione um cliente ativo disponível.'
 
   if (
-    !classifications.value.some((item) => item.cn_classificacao_os === values.cn_classificacao_os)
+    values.cn_classificacao_os != null &&
+    !classifications.value.some((item) => String(item.cn_classificacao_os) === String(values.cn_classificacao_os))
   )
     errors.cn_classificacao_os = 'Selecione uma classificação válida.'
 
@@ -403,12 +404,12 @@ async function onSubmit(values: IFormOrdemServico) {
   setLoading(true)
 
   try {
-    if (values.cn_pessoa === null || values.cn_classificacao_os === null) return
+    if (values.cn_pessoa === null) return
 
     const data: IManutOrdemServico = {
       ...(ordemAtual.value ? { cn_ordem: ordemAtual.value.cn_ordem } : {}),
       cn_pessoa: values.cn_pessoa,
-      cn_classificacao_os: values.cn_classificacao_os,
+      cn_classificacao_os: values.cn_classificacao_os ?? null,
       dt_entrada: new Date(values.dt_entrada).toISOString(),
       dt_previsao: values.dt_previsao ? new Date(values.dt_previsao).toISOString() : null,
       ...(responsavelLegado.value && !values.cn_responsaveis.length
@@ -628,6 +629,7 @@ watch(
                   :options="classifications"
                   optionLabel="an_descr"
                   optionValue="cn_classificacao_os"
+                  :showClear="podeEditar"
                   :invalid="invalid"
                   fluid
                 />
@@ -854,20 +856,7 @@ watch(
       </Fieldset>
       <hr class="border-surface-200" />
       <section>
-        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h3 class="font-semibold">Informações</h3>
-          <p v-if="ordemAtual" class="text-sm">
-            <span class="font-semibold">Venda:</span>
-            <RouterLink
-              v-if="ordemAtual?.cn_venda && canRead('FATURAMENTO')"
-              :to="{ name: 'faturamento-vendas', query: { venda: ordemAtual.cn_venda } }"
-              class="ml-1 text-primary underline"
-            >
-              {{ ordemAtual.cn_venda }}
-            </RouterLink>
-            <span v-else-if="ordemAtual?.cn_venda" class="ml-1">{{ ordemAtual.cn_venda }}</span>
-          </p>
-        </div>
+        <h3 class="mb-2 font-semibold">Informações</h3>
         <Tabs v-model:value="informationTab">
           <TabList>
             <Tab value="observacoes">Observações</Tab>

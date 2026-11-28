@@ -37,7 +37,6 @@ const props = defineProps<{
   columns: { field: string; header: string; width?: number; minWidth?: string; align?: string }[]
   actions?: { action: string; label: string; icon: string; severity?: string }[]
   actionHeader?: string
-  actionOutlined?: boolean
   pageSize?: number
 }>()
 
@@ -165,9 +164,8 @@ defineExpose({ loadGrid, loading, rows, total })
           :loading="isActionLoading?.(data)"
           :disabled="loading"
           severity="secondary"
-          :text="!actionOutlined"
-          :outlined="actionOutlined"
-          :class="{ 'cursor-pointer': actionOutlined }"
+          outlined
+          class="cursor-pointer"
           @click.stop="openActions($event, data)"
         />
       </template>

@@ -245,7 +245,7 @@ async function movimentarOrdem(order: IAdmOrdemServico, acao: TServiceOrderActio
   }
 }
 
-function getClassification(code: TServiceOrderCode) {
+function getClassification(code: TServiceOrderCode | null) {
   return classifications.value.find((item) => String(item.cn_classificacao_os) === String(code))
 }
 

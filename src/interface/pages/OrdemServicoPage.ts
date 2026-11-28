@@ -49,7 +49,7 @@ export interface IFormOrdemServico extends IServiceOrderVehicle {
 export interface IManutOrdemServico extends IServiceOrderVehicle {
   cn_ordem?: TServiceOrderCode
   cn_pessoa: string | number
-  cn_classificacao_os: TServiceOrderCode
+  cn_classificacao_os: TServiceOrderCode | null
   dt_entrada: string
   dt_previsao: string | null
   cn_responsaveis?: string[]

@@ -136,7 +136,6 @@ async function acaoGrid({ action, data }: { action: string; data: IAdmVenda }) {
           :data-key="config.dataKey"
           :columns="config.columns"
           :actions="config.actions"
-          action-outlined
           :is-action-visible="acaoVisivel"
           :row-class="() => 'cursor-pointer hover:bg-surface-100!'"
           table-min-width="53rem"

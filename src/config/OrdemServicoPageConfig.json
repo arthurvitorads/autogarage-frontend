@@ -3,9 +3,6 @@
     "cn_pessoa": {
       "required": true
     },
-    "cn_classificacao_os": {
-      "required": true
-    },
     "dt_entrada": {
       "required": true
     },

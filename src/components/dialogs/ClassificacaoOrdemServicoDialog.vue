@@ -223,7 +223,8 @@ watch(
           <Button
             icon="pi pi-pencil"
             severity="secondary"
-            text
+            outlined
+            class="cursor-pointer"
             aria-label="Editar"
             @click="handleClassification(data.cn_classificacao_os)"
           />
