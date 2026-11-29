@@ -95,8 +95,6 @@ const formKey = ref(0)
 const formRef = ref<IFormPageRef | null>(null)
 
 const loadingButton = ref(false)
-const solicitacaoCpf = ref(0)
-const verificandoCpf = ref(false)
 const estadosData = ref<IEndEstado[]>([])
 
 const isEditing = computed(() => !!props.pessoa)
@@ -229,16 +227,6 @@ function validarDocumento() {
   return formErrors.value[campo] === documentoDuplicado ? { [campo]: documentoDuplicado } : {}
 }
 
-function verificarCpf() {
-  const erro = validateFormField('ca_cpf', config.fields.ca_cpf, formData)
-  if (erro) {
-    formErrors.value.ca_cpf = erro
-    return
-  }
-
-  solicitacaoCpf.value++
-}
-
 async function onSubmit(values: IFormPessoa) {
   if (!(await confirmAction())) return
 
@@ -340,21 +328,15 @@ watch(
     () => formKey.value,
     campoDocumento,
     () => formData[campoDocumento.value],
-    solicitacaoCpf,
   ],
-  async ([visible, , campo, documento, solicitacao], anterior, onCleanup) => {
+  async ([visible, , campo, documento], _, onCleanup) => {
     for (const field of ['ca_cpf', 'ca_cnpj'])
       if (formErrors.value[field] === documentoDuplicado) delete formErrors.value[field]
 
     if (!visible || validateFormField(campo, config.fields[campo], formData)) return
 
-    const consultaManualCpf = campo === 'ca_cpf' && solicitacao !== anterior[4]
     const controller = new AbortController()
-    if (consultaManualCpf) verificandoCpf.value = true
-    onCleanup(() => {
-      controller.abort()
-      if (consultaManualCpf) verificandoCpf.value = false
-    })
+    onCleanup(() => controller.abort())
     try {
       const { bo_uso } = await consultarDocumento(
         campo,
@@ -364,11 +346,8 @@ watch(
       )
       if (controller.signal.aborted) return
       if (bo_uso) formErrors.value[campo] = documentoDuplicado
-      else if (consultaManualCpf) showSuccess('CPF disponível para cadastro.')
     } catch (error) {
       if (!controller.signal.aborted) showError(normalizeError(error))
-    } finally {
-      if (!controller.signal.aborted && consultaManualCpf) verificandoCpf.value = false
     }
   },
 )
@@ -446,28 +425,19 @@ watch(
             name="ca_cpf"
             v-slot="{ invalid, field, required }"
           >
-            <div class="flex gap-2">
-              <FloatLabel variant="on" class="min-w-0 flex-1">
-                <InputText
-                  :aria-required="required"
-                  :id="`person-${field}`"
-                  :modelValue="formData.ca_cpf"
-                  :name="field"
-                  :invalid="invalid"
-                  fluid
-                  maxlength="14"
-                  @update:modelValue="formData.ca_cpf = maskCpf($event ?? '')"
-                />
-                <label :for="`person-${field}`">CPF</label>
-              </FloatLabel>
-              <Button
-                type="button"
-                icon="pi pi-search"
-                aria-label="Verificar CPF"
-                :loading="verificandoCpf"
-                @click="verificarCpf"
+            <FloatLabel variant="on" class="min-w-0 flex-1">
+              <InputText
+                :aria-required="required"
+                :id="`person-${field}`"
+                :modelValue="formData.ca_cpf"
+                :name="field"
+                :invalid="invalid"
+                fluid
+                maxlength="14"
+                @update:modelValue="formData.ca_cpf = maskCpf($event ?? '')"
               />
-            </div>
+              <label :for="`person-${field}`">CPF</label>
+            </FloatLabel>
           </FieldForm>
           <FieldForm
             v-if="formData.ca_tipo === 'PJ'"
