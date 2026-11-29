@@ -391,7 +391,9 @@ function validateForm(values: IFormOrdemServico) {
 
   if (
     values.cn_classificacao_os != null &&
-    !classifications.value.some((item) => String(item.cn_classificacao_os) === String(values.cn_classificacao_os))
+    !classifications.value.some(
+      (item) => String(item.cn_classificacao_os) === String(values.cn_classificacao_os),
+    )
   )
     errors.cn_classificacao_os = 'Selecione uma classificação válida.'
 

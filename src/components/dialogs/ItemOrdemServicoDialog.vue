@@ -55,7 +55,7 @@ const { showSuccess, showError, showWarn } = useAppToast()
 const formErrors = ref<TGenericData>({})
 const formKey = ref(0)
 const formRef = ref<IFormPageRef | null>(null)
-const codigoProduto = ref('')
+const referenciaProduto = ref('')
 const itemTypes = [
   { label: 'Produto', value: 'PRODUTO' },
   { label: 'Serviço', value: 'SERVICO' },
@@ -90,30 +90,30 @@ const totalItem = computed(() => {
 })
 
 function changeType() {
-  codigoProduto.value = ''
+  referenciaProduto.value = ''
   formData.cn_produto = null
   formData.cn_servico = null
   formData.vl_unitario = 0
   formErrors.value = {}
 }
 
-function focarCodigoProduto() {
-  const input = document.querySelector<HTMLInputElement>('#ItemOrdemServicoDialog-codigo-produto')
+function focarReferenciaProduto() {
+  const input = document.querySelector<HTMLInputElement>(
+    '#ItemOrdemServicoDialog-referencia-produto',
+  )
   input?.focus()
   input?.select()
 }
 
-function selecionarProdutoPorCodigo() {
-  const codigo = codigoProduto.value.trim().toUpperCase()
+function selecionarProdutoPorReferencia() {
+  const codigo = referenciaProduto.value.trim().toUpperCase()
   if (!codigo || loading.value || loadingOptions.value) return
 
   const produtos = catalog.value?.produtos ?? []
-  const produto =
-    produtos.find((item) => item.an_referencia?.trim().toUpperCase() === codigo) ??
-    produtos.find((item) => String(item.cn_produto) === codigo)
+  const produto = produtos.find((item) => item.an_referencia?.trim().toUpperCase() === codigo)
   if (produto?.cn_produto === undefined) {
     showWarn('Registro não localizado')
-    focarCodigoProduto()
+    focarReferenciaProduto()
     return
   }
 
@@ -121,7 +121,21 @@ function selecionarProdutoPorCodigo() {
   loadPrice()
 }
 
+function alterarReferenciaProduto(codigo: string) {
+  referenciaProduto.value = codigo
+  if (codigo.trim()) return
+
+  Object.assign(formData, ServiceOrderItemModel.createForm('PRODUTO'))
+  formErrors.value = {}
+}
+
+function preencherReferenciaProduto() {
+  const produto = selectedReference.value
+  referenciaProduto.value = produto?.an_referencia?.trim() ?? ''
+}
+
 function loadPrice() {
+  if (formData.ca_tipo === 'PRODUTO') preencherReferenciaProduto()
   formData.vl_unitario = produtoNaOrdem.value?.vl_unitario ?? selectedReference.value?.vl_preco ?? 0
   delete formErrors.value[referenceField.value]
   delete formErrors.value.vl_unitario
@@ -188,7 +202,7 @@ async function onSubmit(values: IFormItemOrdemServico) {
     showSuccess('Processo realizado com sucesso.')
     if (!props.item && values.ca_tipo === 'PRODUTO') {
       Object.assign(formData, ServiceOrderItemModel.createForm('PRODUTO'))
-      codigoProduto.value = ''
+      referenciaProduto.value = ''
       formErrors.value = {}
       formKey.value++
     } else {
@@ -199,7 +213,7 @@ async function onSubmit(values: IFormItemOrdemServico) {
   } finally {
     setLoading(false)
     await nextTick()
-    if (props.visible && !props.item && formData.ca_tipo === 'PRODUTO') focarCodigoProduto()
+    if (props.visible && !props.item && formData.ca_tipo === 'PRODUTO') focarReferenciaProduto()
   }
 }
 
@@ -209,7 +223,7 @@ watch(
     if (!visible) return
 
     const item = props.item
-    codigoProduto.value = ''
+    referenciaProduto.value = ''
 
     Object.assign(formData, ServiceOrderItemModel.createForm(props.itemType ?? 'PRODUTO'))
     if (item) {
@@ -227,12 +241,14 @@ watch(
     try {
       const { dados } = await getCatalogItemOptions()
       catalog.value = dados
+      if (formData.ca_tipo === 'PRODUTO' && formData.cn_produto !== null)
+        preencherReferenciaProduto()
     } catch (error) {
       showError(normalizeError(error))
     } finally {
       loadingOptions.value = false
       await nextTick()
-      if (props.visible && !props.item && formData.ca_tipo === 'PRODUTO') focarCodigoProduto()
+      if (props.visible && !props.item && formData.ca_tipo === 'PRODUTO') focarReferenciaProduto()
     }
   },
   { immediate: true },
@@ -273,14 +289,15 @@ watch(
           <div v-if="formData.ca_tipo === 'PRODUTO'" class="m-[4px] col-span-12 sm:col-span-3">
             <FloatLabel variant="on">
               <InputText
-                id="ItemOrdemServicoDialog-codigo-produto"
-                v-model="codigoProduto"
+                id="ItemOrdemServicoDialog-referencia-produto"
+                :modelValue="referenciaProduto"
                 autocomplete="off"
                 :disabled="loading || loadingOptions"
                 fluid
-                @keydown.enter.prevent.stop="selecionarProdutoPorCodigo"
+                @update:modelValue="alterarReferenciaProduto($event ?? '')"
+                @keydown.enter.prevent.stop="selecionarProdutoPorReferencia"
               />
-              <label for="ItemOrdemServicoDialog-codigo-produto">Código do produto</label>
+              <label for="ItemOrdemServicoDialog-referencia-produto">Referência</label>
             </FloatLabel>
           </div>
           <FieldForm

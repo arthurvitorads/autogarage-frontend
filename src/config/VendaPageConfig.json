@@ -16,6 +16,7 @@
     { "action": "reverse", "label": "Estornar venda", "icon": "pi pi-replay", "severity": "warn" }
   ],
   "itemColumns": [
+    { "field": "codigo", "header": "Código", "align": "right", "width": 72 },
     { "field": "ca_tipo", "header": "Tipo", "width": 95 },
     { "field": "an_descr", "header": "Descrição", "minWidth": "13rem" },
     { "field": "qt_quantidade", "header": "Quantidade", "width": 110, "align": "end" },

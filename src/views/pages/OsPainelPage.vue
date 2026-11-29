@@ -189,18 +189,11 @@ function acoesDaOrdem(order: IAdmOrdemServico): IAcaoCard[] {
   return acoes
 }
 
-function abrirMenuAcoes(event: MouseEvent, acoes: IAcaoCard[]) {
-  const cores = {
-    info: 'text-blue-600',
-    success: 'text-green-700',
-    danger: 'text-red-600',
-    warn: 'text-amber-700',
-  }
-  itensMenu.value = acoes.map(({ label, icon, execute, severity }) => ({
-    label,
-    icon: icon + ' ' + cores[severity] + '!',
-    command: execute,
-  }))
+function abrirMenuAcoes(event: MouseEvent, order: IAdmOrdemServico) {
+  itensMenu.value = [
+    { label: 'Detalhes', icon: 'pi pi-eye', command: () => editOrder(order) },
+    { label: 'Itens', icon: 'pi pi-list', command: () => abrirItens(order) },
+  ]
   menuAcoes.value?.toggle(event)
 }
 
@@ -420,42 +413,28 @@ usePageLoad(async () => {
             <p>{{ formatDateTime(order.dt_previsao) }}</p>
           </div>
         </div>
-        <div class="mt-auto flex flex-wrap gap-2 border-t border-surface-100 pt-3">
+        <div class="mt-auto flex flex-wrap items-center gap-2 border-t border-surface-100 pt-3">
           <Button
-            label="Detalhes"
-            icon="pi pi-eye"
-            severity="secondary"
-            @click="editOrder(order)"
-          />
-          <Button
-            label="Itens"
-            icon="pi pi-list"
-            severity="secondary"
-            outlined
-            @click="abrirItens(order)"
-          />
-          <Button
-            v-if="acoes.length > 1"
             label="Menu"
             icon="pi pi-chevron-down"
             icon-pos="right"
             severity="secondary"
             outlined
-            class="ml-auto"
             aria-haspopup="menu"
             aria-controls="os-menu-acoes"
-            :disabled="movimentando"
-            @click="abrirMenuAcoes($event, acoes)"
+            @click="abrirMenuAcoes($event, order)"
           />
-          <Button
-            v-else-if="acoes[0]"
-            :label="acoes[0].label"
-            :icon="acoes[0].icon"
-            :severity="acoes[0].severity"
-            class="ml-auto"
-            :disabled="movimentando"
-            @click="acoes[0].execute()"
-          />
+          <div v-if="acoes.length" class="ml-auto flex flex-wrap justify-end gap-2">
+            <Button
+              v-for="acao in acoes"
+              :key="acao.label"
+              :label="acao.label"
+              :icon="acao.icon"
+              :severity="acao.severity"
+              :disabled="movimentando"
+              @click="acao.execute()"
+            />
+          </div>
         </div>
       </article>
       <GridEmptyMessage v-if="!loadingGrid && !orders.length" class="col-span-full" />

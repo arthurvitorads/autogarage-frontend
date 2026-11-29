@@ -141,15 +141,23 @@ function trocarTipo() {
 function selecionaReferencia(id: number | null) {
   item[campoReferencia.value] = id
   item.vl_unitario = referencia.value?.vl_preco ?? 0
+  if (item.ca_tipo === 'PROD') codigoProduto.value = referencia.value?.an_referencia ?? ''
+}
+
+function alterarReferenciaProduto(valor: string) {
+  codigoProduto.value = valor
+  if (valor.trim()) return
+
+  Object.assign(item, SaleModel.createItem())
 }
 
 function pesquisarCodigo() {
   const codigo = codigoProduto.value.trim().toUpperCase()
   if (!codigo) return
   const produtos = catalogo.value?.produtos ?? []
-  const produto =
-    produtos.find((registro) => registro.an_referencia?.trim().toUpperCase() === codigo) ??
-    produtos.find((registro) => String(registro.cn_produto) === codigo)
+  const produto = produtos.find(
+    (registro) => registro.an_referencia?.trim().toUpperCase() === codigo,
+  )
   if (produto?.cn_produto === undefined) {
     showWarn('Registro não localizado')
     focarCodigo()
@@ -226,7 +234,7 @@ function acaoItem({ action, data }: { action: string; data: ISaleDraftItem & { i
   if (action === 'edit') {
     linhaEditando.value = linha
     Object.assign(item, linha)
-    codigoProduto.value = ''
+    codigoProduto.value = item.ca_tipo === 'PROD' ? (referencia.value?.an_referencia ?? '') : ''
     itemVisible.value = true
   } else if (action === 'remove') {
     if (linhaEditando.value === linha) limparItem()
@@ -436,6 +444,9 @@ watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, 
           data.ca_tipo === 'PROD' ? 'Produtos' : 'Serviços'
         }}</span></template
       >
+      <template #cell-codigo="{ data }">
+        {{ data.ca_tipo === 'PROD' ? data.cn_produto : data.cn_servico }}
+      </template>
       <template #cell-ca_tipo="{ data }">{{
         data.ca_tipo === 'PROD' ? 'Produto' : 'Serviço'
       }}</template>
@@ -445,6 +456,7 @@ watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, 
       <template #cell-vl_unitario="{ data }">{{ formatCurrencyOrdem(data.vl_unitario) }}</template>
       <template #cell-vl_total="{ data }">{{ formatCurrencyOrdem(data.vl_total) }}</template>
     </GridPage>
+    <p class="text-right font-semibold">Total {{ formatCurrencyOrdem(totalVenda) }}</p>
     <div class="grid gap-3 border-t border-surface-200 pt-3 lg:grid-cols-3">
       <section
         v-for="grupo in totais"
@@ -488,8 +500,7 @@ watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, 
       </div>
     </div>
     <template #footer>
-      <div class="flex w-full flex-wrap items-center gap-2">
-        <strong class="mr-auto">Total {{ formatCurrencyOrdem(totalVenda) }}</strong>
+      <div class="flex w-full flex-wrap items-center justify-end gap-2">
         <Button
           label="Fechar"
           severity="secondary"
@@ -530,11 +541,12 @@ watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, 
         <FloatLabel v-if="item.ca_tipo === 'PROD'" variant="on" class="col-span-12 sm:col-span-3">
           <InputText
             id="venda-item-codigo"
-            v-model="codigoProduto"
+            :modelValue="codigoProduto"
             fluid
+            @update:modelValue="alterarReferenciaProduto($event ?? '')"
             @keydown.enter.prevent.stop="pesquisarCodigo"
           />
-          <label for="venda-item-codigo">Código do produto</label>
+          <label for="venda-item-codigo">Referência</label>
         </FloatLabel>
         <FloatLabel
           variant="on"

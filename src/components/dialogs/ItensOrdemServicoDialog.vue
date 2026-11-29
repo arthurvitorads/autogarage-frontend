@@ -145,6 +145,9 @@ async function acaoItem({ action, data }: { action: string; data: TItemOrdemServ
             data.ca_tipo === 'PRODUTO' ? 'Produtos' : 'Serviços'
           }}</span>
         </template>
+        <template #cell-codigo="{ data }">
+          {{ data.ca_tipo === 'PRODUTO' ? data.cn_produto : data.cn_servico }}
+        </template>
         <template #cell-qt_quantidade="{ data }">{{
           data.qt_quantidade.toLocaleString('pt-BR', { maximumFractionDigits: 3 })
         }}</template>

@@ -1,6 +1,7 @@
 {
   "dataKey": "cn_item",
   "columns": [
+    { "field": "codigo", "header": "Código", "align": "right", "width": 72 },
     {
       "field": "an_descr",
       "header": "Descrição",
@@ -38,7 +39,7 @@
     },
     {
       "action": "remove",
-      "label": "Remover item",
+      "label": "Remover",
       "icon": "pi pi-trash",
       "severity": "danger"
     }
