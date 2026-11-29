@@ -58,7 +58,7 @@ const criarFiltros = () => ({
 })
 const filtros = ref({
   ...criarFiltros(),
-  status: typeof status === 'string' && status ? [status] : [],
+  status: [typeof status === 'string' && status ? status : 'ABERTO'],
 })
 const filtrosPesquisa = ref({ ...filtros.value })
 const ordemStore = useServiceOrderStore()

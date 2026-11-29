@@ -4,32 +4,6 @@ import type { IFormOrdemServico } from '@/interface/pages/OrdemServicoPage'
 import type { TGenericData } from '@/interface/util'
 
 import { isQuantidadeValida } from '@/services/estoque.service'
-import { normalizeString } from '@/services/util.service'
-
-export function filtrarOrdensServico(
-  ordens: IAdmOrdemServico[],
-  pesquisa: string,
-): IAdmOrdemServico[] {
-  const termo = normalizeString(pesquisa)
-  const placa = normalizarPlaca(pesquisa)
-
-  return ordens
-    .filter(
-      (ordem) =>
-        !termo ||
-        [
-          String(ordem.nm_numero),
-          String(ordem.nm_numero).padStart(6, '0'),
-          ordem.an_cliente,
-          ordem.an_placa,
-          ordem.an_marca,
-          ordem.an_modelo,
-        ].some((valor) => normalizeString(valor).includes(termo)) ||
-        (!!placa && ordem.an_placa.includes(placa)),
-    )
-    .slice()
-    .sort((primeira, segunda) => segunda.nm_numero - primeira.nm_numero)
-}
 
 export function isPrecoOrdemValido(value: number | null): value is number {
   return (

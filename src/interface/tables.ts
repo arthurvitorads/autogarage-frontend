@@ -85,7 +85,6 @@ export interface IItemVenda {
   qt_quantidade: number
   vl_unitario: number
   vl_total: number
-  qt_tempo_segundos: number
 }
 
 export interface IAdmVenda {
@@ -120,9 +119,6 @@ export interface IEndEstado {
 }
 
 export type TItemOrdemServico = TManutItemOrdemServico & {
-  ca_status_servico: 'PENDENTE' | 'EM_ANDAMENTO' | 'PAUSADO' | 'FINALIZADO' | 'CANCELADO'
-  qt_tempo_segundos: number
-  dt_inicio_tempo: string | null
   cn_item: TServiceOrderCode
   an_descr: string
   ca_unidade: string

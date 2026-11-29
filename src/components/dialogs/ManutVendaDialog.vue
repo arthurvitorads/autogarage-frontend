@@ -38,15 +38,17 @@ import config from '@/config/VendaPageConfig.json'
 
 const props = defineProps<IManutVendaDialogProps>()
 const emit = defineEmits<{ 'update:visible': [visible: boolean]; saved: [venda: IAdmVenda] }>()
-const { canWrite, setLoading, normalizeError } = useUtilStore()
+const utilStore = useUtilStore()
+const { canWrite, setLoading, normalizeError } = utilStore
 const { showError, showWarn, showSuccess } = useAppToast()
 const confirmar = useConfirmacao()
 const vendaAtual = ref<IAdmVenda | null>(null)
 
-function imprimir() {
+async function imprimir() {
   if (!vendaAtual.value) return
   try {
-    imprimirVenda(vendaAtual.value)
+    const usuario = utilStore.user?.an_nome || utilStore.user?.an_email || 'Usuário não identificado'
+    await imprimirVenda(vendaAtual.value, usuario)
   } catch (error) {
     showError(normalizeError(error))
   }
@@ -55,6 +57,14 @@ const formData = reactive(SaleModel.createForm())
 const item = reactive(SaleModel.createItem())
 const itemVisible = ref(false)
 const pessoaVisible = ref(false)
+const pesquisaClienteVisible = ref(false)
+const buscaCliente = ref('')
+const carregandoClientes = ref(false)
+const colunasCliente = [
+  { field: 'cn_pessoa', header: 'Código', width: 72, align: 'right' },
+  { field: 'nome', header: 'Nome' },
+  { field: 'documento', header: 'Documento', width: 170 },
+]
 const codigoProduto = ref('')
 const linhaEditando = ref<ISaleDraftItem | null>(null)
 const catalogo = ref<Awaited<ReturnType<typeof getCatalogItemOptions>>['dados'] | null>(null)
@@ -84,12 +94,32 @@ const grupos = [
     acrescimo: 'vl_acrescimo_serv',
   },
 ] as const
-const opcoesCliente = computed(() =>
-  clientes.value.map((pessoa) => ({
-    id: pessoa.cn_pessoa,
-    nome: pessoa.an_nome ?? pessoa.an_razao_social ?? '',
-  })),
+function normalizarBusca(texto: string) {
+  return texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim()
+}
+
+const clientesFiltrados = computed(() => {
+  const busca = normalizarBusca(buscaCliente.value)
+  const digitos = /^[\d.\/\s-]+$/.test(busca) ? busca.replace(/\D/g, '') : ''
+  return clientes.value
+    .map((pessoa) => {
+      const { cn_pessoa, an_nome, an_razao_social, ca_cpf, ca_cnpj } = pessoa
+      return {
+        cn_pessoa,
+        nome: an_nome ?? an_razao_social ?? '',
+        documento: ca_cpf ? maskCpf(ca_cpf) : maskCnpj(ca_cnpj ?? ''),
+      }
+    })
+    .filter(({ cn_pessoa, nome, documento }) =>
+      normalizarBusca(nome).includes(busca) ||
+      (digitos && (String(cn_pessoa) === digitos || documento.replace(/\D/g, '').includes(digitos))),
+    )
+})
+
+const dadosVendaCliente = computed(() =>
+  String(vendaAtual.value?.cn_pessoa) === String(formData.cn_pessoa) ? vendaAtual.value : null,
 )
+
 const referencias = computed(() =>
   item.ca_tipo === 'PROD' ? (catalogo.value?.produtos ?? []) : (catalogo.value?.servicos ?? []),
 )
@@ -117,19 +147,18 @@ const nomeCliente = computed(
   () =>
     cliente.value?.an_nome ??
     cliente.value?.an_razao_social ??
-    opcoesCliente.value.find((pessoa) => String(pessoa.id) === String(formData.cn_pessoa))?.nome ??
-    vendaAtual.value?.an_cliente ??
+    dadosVendaCliente.value?.an_cliente ??
     props.order?.an_cliente ??
     '',
 )
 const documento = computed(() => {
   const doc =
-    cliente.value?.ca_cpf || cliente.value?.ca_cnpj || vendaAtual.value?.ca_documento || ''
+    cliente.value?.ca_cpf || cliente.value?.ca_cnpj || dadosVendaCliente.value?.ca_documento || ''
   return doc.replace(/\D/g, '').length === 11 ? maskCpf(doc) : maskCnpj(doc)
 })
 const endereco = computed(() => {
   const dados = cliente.value?.endereco
-  if (!dados) return vendaAtual.value?.an_endereco ?? ''
+  if (!dados) return cliente.value ? '' : (dadosVendaCliente.value?.an_endereco ?? '')
   return [dados.an_logradouro, dados.an_numero, dados.an_cidade, dados.estado?.ca_uf]
     .filter(Boolean)
     .join(', ')
@@ -193,11 +222,7 @@ watch(itemVisible, (visible) => {
 
 function selecionarPessoa(pessoa: ICadPessoa) {
   if (!pessoa.bo_sts_reg || !pessoa.bo_categ_cliente) return
-  if (!clientes.value.some((cliente) => String(cliente.cn_pessoa) === String(pessoa.cn_pessoa))) {
-    const { cn_pessoa, ca_tipo, an_nome, an_razao_social, ca_cpf, ca_cnpj } = pessoa
-    clientes.value.push({ cn_pessoa, ca_tipo, an_nome, an_razao_social, ca_cpf, ca_cnpj })
-  }
-  formData.cn_pessoa = pessoa.cn_pessoa
+  escolherCliente(pessoa.cn_pessoa)
 }
 
 function aplicarItem() {
@@ -220,14 +245,25 @@ function aplicarItem() {
     return
   }
   try {
+    const indice = atual
+      ? formData.itens.indexOf(atual)
+      : item.ca_tipo === 'PROD' && item.cn_produto !== null
+        ? formData.itens.findIndex(
+            (linha) => linha.ca_tipo === 'PROD' && linha.cn_produto === item.cn_produto,
+          )
+        : -1
+    const acumulado = atual ? undefined : formData.itens[indice]
+    const quantidade = acumulado
+      ? (Math.round(acumulado.qt_quantidade * 1000) + Math.round(item.qt_quantidade * 1000)) / 1000
+      : item.qt_quantidade
+    const valorUnitario = acumulado?.vl_unitario ?? item.vl_unitario
     const dados: ISaleDraftItem = {
-      ...item,
-      qt_quantidade: item.qt_quantidade,
-      vl_unitario: item.vl_unitario,
-      an_descr: nome,
-      vl_total: calcularTotalItemOrdem(item.qt_quantidade, item.vl_unitario),
+      ...(acumulado ?? item),
+      qt_quantidade: quantidade,
+      vl_unitario: valorUnitario,
+      an_descr: acumulado?.an_descr ?? nome,
+      vl_total: calcularTotalItemOrdem(quantidade, valorUnitario),
     }
-    const indice = atual ? formData.itens.indexOf(atual) : -1
     if (indice >= 0) formData.itens.splice(indice, 1, dados)
     else formData.itens.push(dados)
     limparItem()
@@ -310,6 +346,7 @@ watch(
     Object.assign(item, SaleModel.createItem())
     linhaEditando.value = null
     itemVisible.value = false
+    pesquisaClienteVisible.value = false
     catalogo.value = null
     clientes.value = []
     if (!editavel.value) return
@@ -320,14 +357,8 @@ watch(
     carregando.value = true
     setLoading(true)
     try {
-      const [opcoes, pessoas] = await Promise.all([
-        getCatalogItemOptions(),
-        formData.cn_ordem === null ? getCustomers() : null,
-      ])
-      if (atual) {
-        catalogo.value = opcoes.dados
-        clientes.value = pessoas?.dados ?? []
-      }
+      const { dados } = await getCatalogItemOptions()
+      if (atual) catalogo.value = dados
     } catch (error) {
       if (atual) showError(normalizeError(error))
     } finally {
@@ -338,6 +369,34 @@ watch(
   { immediate: true },
 )
 
+function abrirPesquisaCliente() {
+  buscaCliente.value = ''
+  pesquisaClienteVisible.value = true
+}
+
+watch(pesquisaClienteVisible, async (visible, _, onCleanup) => {
+  if (!visible) return
+  let atual = true
+  onCleanup(() => {
+    atual = false
+  })
+  carregandoClientes.value = true
+  clientes.value = []
+  try {
+    const { dados } = await getCustomers()
+    if (atual) clientes.value = dados
+  } catch (error) {
+    if (atual) showError(normalizeError(error))
+  } finally {
+    if (atual) carregandoClientes.value = false
+  }
+})
+
+function escolherCliente(id: IClienteOrdemServico['cn_pessoa']) {
+  formData.cn_pessoa = id
+  pesquisaClienteVisible.value = false
+}
+
 watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, onCleanup) => {
   cliente.value = null
   if (!visible || id === null || !editavel.value) return
@@ -345,11 +404,14 @@ watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, 
   onCleanup(() => {
     atual = false
   })
+  setLoading(true)
   try {
     const { dados } = await getSaleCustomer(id, formData.cn_ordem ?? undefined)
     if (atual) cliente.value = dados
   } catch (error) {
     if (atual) showError(normalizeError(error))
+  } finally {
+    setLoading(false)
   }
 })
 </script>
@@ -360,7 +422,7 @@ watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, 
     :header="!editavel ? 'Detalhes da venda' : vendaAtual ? 'Faturar venda' : 'Registrar venda'"
     modal
     contentClass="flex min-h-0 flex-1 flex-col gap-3"
-    :style="{ width: '84rem', maxWidth: '96vw', height: 'min(56rem, 96dvh)' }"
+    :style="{ width: '92rem', maxWidth: '96vw', height: 'min(58rem, 96dvh)' }"
     @update:visible="emit('update:visible', $event)"
   >
     <div v-if="numeroOrdem || vendaAtual" class="flex flex-wrap gap-x-5 gap-y-1 text-sm">
@@ -374,7 +436,23 @@ watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, 
         ><b>Dt. faturamento</b> {{ formatDateTime(vendaAtual.dt_faturamento) }}</span
       >
     </div>
-    <Fieldset legend="Dados do cliente">
+    <Fieldset>
+      <template #legend>
+        <span class="flex items-center gap-2">
+          Dados do cliente
+          <template v-if="editavel && formData.cn_ordem === null">
+            <Button
+              type="button"
+              icon="pi pi-search"
+              size="small"
+              :pt="{ icon: { style: { fontSize: '1.2rem' } } }"
+              text
+              aria-label="Pesquisar cliente"
+              @click="abrirPesquisaCliente"
+            />
+          </template>
+        </span>
+      </template>
       <dl
         class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
         :class="{ 'opacity-50': formData.cn_pessoa === null }"
@@ -390,12 +468,12 @@ watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, 
         <div>
           <dt class="text-sm text-surface-500">Telefone</dt>
           <dd class="min-h-5">
-            {{ maskTelefone(cliente?.an_telefone ?? vendaAtual?.an_telefone ?? '') }}
+            {{ maskTelefone(cliente?.an_telefone ?? dadosVendaCliente?.an_telefone ?? '') }}
           </dd>
         </div>
         <div class="min-w-0">
           <dt class="text-sm text-surface-500">E-mail</dt>
-          <dd class="min-h-5 break-words">{{ cliente?.an_email ?? vendaAtual?.an_email }}</dd>
+          <dd class="min-h-5 break-words">{{ cliente?.an_email ?? dadosVendaCliente?.an_email }}</dd>
         </div>
         <div class="min-w-0 sm:col-span-2">
           <dt class="text-sm text-surface-500">Endereço</dt>
@@ -419,31 +497,11 @@ watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, 
     >
       <template v-if="editavel" #header>
         <div class="flex flex-wrap items-center justify-end gap-2">
-          <div v-if="formData.cn_ordem === null" class="mr-auto flex w-full max-w-lg gap-2">
-            <FloatLabel variant="on" class="min-w-0 flex-1">
-              <Select
-                inputId="venda-cliente"
-                v-model="formData.cn_pessoa"
-                :options="opcoesCliente"
-                optionLabel="nome"
-                optionValue="id"
-                filter
-                fluid
-              />
-              <label for="venda-cliente">Cliente</label>
-            </FloatLabel>
-            <Button
-              v-if="canWrite('CADASTROS')"
-              type="button"
-              icon="pi pi-plus"
-              aria-label="Cadastrar cliente"
-              @click="pessoaVisible = true"
-            />
-          </div>
           <Button
             type="button"
             label="Adicionar"
             icon="pi pi-plus"
+            class="mb-4"
             :disabled="carregando"
             @click="abrirItem"
           />
@@ -609,6 +667,51 @@ watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, 
     <template #footer>
       <Button label="Fechar" severity="secondary" @click="itemVisible = false" />
       <Button label="Gravar" @click="aplicarItem" />
+    </template>
+  </Dialog>
+  <Dialog
+    v-model:visible="pesquisaClienteVisible"
+    header="Selecionar cliente"
+    modal
+    contentClass="flex min-h-0 flex-1 flex-col gap-3"
+    :style="{ width: '48rem', maxWidth: '96vw', height: 'min(32rem, 92dvh)' }"
+  >
+    <div class="flex gap-2">
+      <InputText
+        v-model="buscaCliente"
+        class="min-w-0 flex-1"
+        placeholder="Pesquisar código, nome ou documento"
+        aria-label="Pesquisar código, nome ou documento"
+        autofocus
+      />
+      <Button
+        v-if="canWrite('CADASTROS')"
+        type="button"
+        icon="pi pi-plus"
+        aria-label="Cadastrar cliente"
+        @click="pessoaVisible = true"
+      />
+    </div>
+    <p v-if="carregandoClientes" role="status">Carregando clientes…</p>
+    <GridPage
+      v-else
+      class="min-h-0 flex-1"
+      :items="clientesFiltrados"
+      data-key="cn_pessoa"
+      :columns="colunasCliente"
+      :row-class="() => 'cursor-pointer hover:bg-surface-100!'"
+      table-min-width="24rem"
+      scroll-height="flex"
+      @row-click="escolherCliente($event.data.cn_pessoa)"
+    >
+      <template #cell-nome="{ data }">
+        <button type="button" class="cursor-pointer text-left" @click.stop="escolherCliente(data.cn_pessoa)">
+          {{ data.nome }}
+        </button>
+      </template>
+    </GridPage>
+    <template #footer>
+      <Button label="Fechar" severity="secondary" @click="pesquisaClienteVisible = false" />
     </template>
   </Dialog>
   <ManutPessoaDialog v-model:visible="pessoaVisible" @on-save="selecionarPessoa" />

@@ -74,7 +74,8 @@ const emit = defineEmits<{
 const orderStore = useServiceOrderStore()
 const { clientes: customers, classificacoes: classifications } = storeToRefs(orderStore)
 const { saveOrdem: saveOrder } = orderStore
-const { normalizeError, setLoading, canWrite } = useUtilStore()
+const utilStore = useUtilStore()
+const { normalizeError, setLoading, canWrite } = utilStore
 const { loading } = storeToRefs(useUtilStore())
 const { showSuccess, showError, showWarn } = useAppToast()
 const confirmAction = useConfirmation()
@@ -88,14 +89,15 @@ const modeloVeiculoVisible = ref(false)
 const ordemAtual = ref<IAdmOrdemServico | null>(null)
 const podeImprimir = computed(() => !!ordemAtual.value && podeImprimirOrdem(ordemAtual.value))
 
-function imprimir() {
+async function imprimir() {
   const ordem = ordemAtual.value
   if (!ordem) return
   const classificacao = classifications.value.find(
     (item) => item.cn_classificacao_os === ordem.cn_classificacao_os,
   )
   try {
-    imprimirOrdem(ordem, classificacao?.an_descr)
+    const usuario = utilStore.user?.an_nome || utilStore.user?.an_email || 'Usuário não identificado'
+    await imprimirOrdem(ordem, usuario, classificacao?.an_descr)
   } catch (error) {
     showError(normalizeError(error))
   }

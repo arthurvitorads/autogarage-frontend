@@ -15,7 +15,7 @@ function readPath(value: unknown, path: string): unknown {
     .reduce<unknown>((current, key) => (isRecord(current) ? current[key] : undefined), value)
 }
 
-export function extractDomainOptions(response: unknown, path: string): DomainOption[] {
+function extractDomainOptions(response: unknown, path: string): DomainOption[] {
   let data = readPath(response, path)
 
   if (isRecord(data)) {

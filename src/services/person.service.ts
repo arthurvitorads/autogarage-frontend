@@ -7,10 +7,6 @@ export function getPeople(page = 1, limit = 20, search = '') {
   return apiPage<ICadPessoa>('/pessoa/view', page, limit, search)
 }
 
-export function getPersonById(id: string | number) {
-  return apiRequest<ICadPessoa>('/pessoa/detalhar', { cn_pessoa: id })
-}
-
 export function createPerson(values: IManutPessoa) {
   return apiRequest<ICadPessoa>('/pessoa/manut', values)
 }

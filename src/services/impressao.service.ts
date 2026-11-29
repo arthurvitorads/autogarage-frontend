@@ -37,9 +37,9 @@ export function podeImprimirOrdem(ordem: IAdmOrdemServico) {
   )
 }
 
-export function imprimirOrdem(ordem: IAdmOrdemServico, classificacao?: string) {
+export async function imprimirOrdem(ordem: IAdmOrdemServico, usuario: string, classificacao?: string) {
   if (!podeImprimirOrdem(ordem)) return
-  imprimir({
+  return imprimir({
     titulo: 'Ordem de serviço #' + String(ordem.nm_numero).padStart(6, '0'),
     dados: [
       ['Cliente', ordem.an_cliente],
@@ -55,15 +55,15 @@ export function imprimirOrdem(ordem: IAdmOrdemServico, classificacao?: string) {
     total: calcularTotalOrdem(ordem.itens),
     observacao: ordem.an_solicitacao,
     labelObservacao: 'Solicitação do cliente',
-  })
+  }, usuario)
 }
 
-export function imprimirVenda(venda: IAdmVenda) {
+export async function imprimirVenda(venda: IAdmVenda, usuario: string) {
   const documento =
     venda.ca_documento.replace(/\D/g, '').length === 11
       ? maskCpf(venda.ca_documento)
       : maskCnpj(venda.ca_documento)
-  imprimir({
+  return imprimir({
     titulo: 'Venda #' + venda.cn_venda,
     dados: [
       ['Cliente', venda.an_cliente],
@@ -84,7 +84,7 @@ export function imprimirVenda(venda: IAdmVenda) {
     total: venda.vl_total,
     observacao: venda.an_obs,
     labelObservacao: 'Observação',
-  })
+  }, usuario)
 }
 
 function criarPaginaImpressao(titulo: string) {
@@ -117,85 +117,110 @@ function adicionar<K extends keyof HTMLElementTagNameMap>(
   return elemento
 }
 
-function imprimir(dados: IDocumentoImpressao) {
+const estiloCabecalho = `
+  .titulo { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .titulo img { width: 26mm; max-height: 12mm; object-fit: contain; }
+  .titulo h1 { font-size: 17pt; margin: 0 0 8px; }
+  .subtitulo { margin: 0; }
+`
+
+function adicionarCabecalho(pai: HTMLElement, titulo: string, usuario: string) {
+  const linhaTitulo = adicionar(pai, 'div')
+  linhaTitulo.className = 'titulo'
+  const texto = adicionar(linhaTitulo, 'div')
+  adicionar(texto, 'h1', titulo)
+  adicionar(texto, 'p', 'Usuário: ' + usuario + ' · ' + formatarDataRelatorio(new Date()))
+    .className = 'subtitulo'
+  const imagem = adicionar(linhaTitulo, 'img')
+  imagem.src = new URL(logo, window.location.href).href
+  imagem.alt = 'AutoGarage'
+  return imagem
+}
+
+async function imprimir(dados: IDocumentoImpressao, usuario: string) {
   const { frame, pagina, janela } = criarPaginaImpressao(dados.titulo)
-  adicionar(
-    pagina.head,
-    'style',
-    `
-    @page { size: A4; margin: 14mm; }
-    body { font: 11pt Arial, sans-serif; color: #111; margin: 0; }
-    header { border-bottom: 1px solid #444; margin-bottom: 14px; padding-bottom: 8px; }
-    h1 { margin: 2px 0; font-size: 19pt; }
-    h2 { font-size: 12pt; margin: 18px 0 6px; }
-    dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin: 0; }
-    dt { color: #444; font-size: 9pt; }
-    dd { margin: 2px 0 0; font-weight: bold; overflow-wrap: anywhere; }
-    table { width: 100%; border-collapse: collapse; }
-    thead { display: table-header-group; }
-    tr { break-inside: avoid; }
-    th, td { border-bottom: 1px solid #ccc; padding: 6px 4px; text-align: left; }
-    .numero { text-align: right; white-space: nowrap; }
-    .totais { margin-top: 12px; text-align: right; break-inside: avoid; }
-    .totais p { margin: 4px 0; }
-    .observacao { white-space: pre-wrap; overflow-wrap: anywhere; }
-  `,
-  )
-  const header = adicionar(pagina.body, 'header')
-  adicionar(header, 'span', 'AutoGarage')
-  adicionar(header, 'h1', dados.titulo)
-  const informacoes = adicionar(pagina.body, 'dl')
-  for (const [rotulo, valor] of dados.dados) {
-    if (valor == null || valor === '') continue
-    const campo = adicionar(informacoes, 'div')
-    adicionar(campo, 'dt', rotulo)
-    adicionar(campo, 'dd', String(valor))
-  }
-
-  adicionar(pagina.body, 'h2', 'Itens')
-  if (dados.itens.length) {
-    const tabela = adicionar(pagina.body, 'table')
-    const topo = adicionar(adicionar(tabela, 'thead'), 'tr')
-    for (const [indice, rotulo] of [
-      'Tipo',
-      'Descrição',
-      'Qtd.',
-      'Vl. unitário',
-      'Total',
-    ].entries()) {
-      const coluna = adicionar(topo, 'th', rotulo)
-      coluna.scope = 'col'
-      if (indice > 1) coluna.className = 'numero'
+  try {
+    adicionar(
+      pagina.head,
+      'style',
+      `
+      @page { size: A4; margin: 14mm; }
+      body { font: 7pt Arial, sans-serif; color: #202020; margin: 0; }
+      header { border-bottom: 1px solid #444; margin-bottom: 14px; padding-bottom: 8px; }
+      ${estiloCabecalho}
+      h2 { font-size: 12pt; margin: 18px 0 6px; }
+      dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; margin: 0; }
+      dt { color: #444; font-size: 9pt; }
+      dd { margin: 2px 0 0; font-weight: bold; overflow-wrap: anywhere; }
+      table { width: 100%; border-collapse: collapse; }
+      thead { display: table-header-group; }
+      tr { break-inside: avoid; }
+      th, td { border-bottom: 1px solid #ccc; padding: 6px 4px; text-align: left; }
+      .numero { text-align: right; white-space: nowrap; }
+      .totais { margin-top: 12px; text-align: right; break-inside: avoid; }
+      .totais p { margin: 4px 0; }
+      .observacao { white-space: pre-wrap; overflow-wrap: anywhere; }
+    `,
+    )
+    const header = adicionar(pagina.body, 'header')
+    const imagem = adicionarCabecalho(header, dados.titulo, usuario)
+    const informacoes = adicionar(pagina.body, 'dl')
+    for (const [rotulo, valor] of dados.dados) {
+      if (valor == null || valor === '') continue
+      const campo = adicionar(informacoes, 'div')
+      adicionar(campo, 'dt', rotulo)
+      adicionar(campo, 'dd', String(valor))
     }
-    const corpo = adicionar(tabela, 'tbody')
-    for (const item of dados.itens) {
-      const linha = adicionar(corpo, 'tr')
-      adicionar(linha, 'td', ['PROD', 'PRODUTO'].includes(item.ca_tipo) ? 'Produto' : 'Serviço')
-      adicionar(linha, 'td', item.an_descr)
-      adicionar(
-        linha,
-        'td',
-        item.qt_quantidade.toLocaleString('pt-BR', { maximumFractionDigits: 3 }),
-      ).className = 'numero'
-      adicionar(linha, 'td', moeda(item.vl_unitario)).className = 'numero'
-      adicionar(linha, 'td', moeda(item.vl_total)).className = 'numero'
+
+    adicionar(pagina.body, 'h2', 'Itens')
+    if (dados.itens.length) {
+      const tabela = adicionar(pagina.body, 'table')
+      const topo = adicionar(adicionar(tabela, 'thead'), 'tr')
+      for (const [indice, rotulo] of [
+        'Tipo',
+        'Descrição',
+        'Qtd.',
+        'Vl. unitário',
+        'Total',
+      ].entries()) {
+        const coluna = adicionar(topo, 'th', rotulo)
+        coluna.scope = 'col'
+        if (indice > 1) coluna.className = 'numero'
+      }
+      const corpo = adicionar(tabela, 'tbody')
+      for (const item of dados.itens) {
+        const linha = adicionar(corpo, 'tr')
+        adicionar(linha, 'td', ['PROD', 'PRODUTO'].includes(item.ca_tipo) ? 'Produto' : 'Serviço')
+        adicionar(linha, 'td', item.an_descr)
+        adicionar(
+          linha,
+          'td',
+          item.qt_quantidade.toLocaleString('pt-BR', { maximumFractionDigits: 3 }),
+        ).className = 'numero'
+        adicionar(linha, 'td', moeda(item.vl_unitario)).className = 'numero'
+        adicionar(linha, 'td', moeda(item.vl_total)).className = 'numero'
+      }
+    } else {
+      adicionar(pagina.body, 'p', 'Nenhum item registrado.')
     }
-  } else {
-    adicionar(pagina.body, 'p', 'Nenhum item registrado.')
-  }
 
-  const totais = adicionar(pagina.body, 'div')
-  totais.className = 'totais'
-  for (const [rotulo, valor] of dados.ajustes ?? []) {
-    if (valor) adicionar(totais, 'p', rotulo + ' ' + moeda(valor))
-  }
-  adicionar(totais, 'strong', 'Total ' + moeda(dados.total))
-  if (dados.observacao?.trim()) {
-    adicionar(pagina.body, 'h2', dados.labelObservacao)
-    adicionar(pagina.body, 'p', dados.observacao).className = 'observacao'
-  }
+    const totais = adicionar(pagina.body, 'div')
+    totais.className = 'totais'
+    for (const [rotulo, valor] of dados.ajustes ?? []) {
+      if (valor) adicionar(totais, 'p', rotulo + ' ' + moeda(valor))
+    }
+    adicionar(totais, 'strong', 'Total ' + moeda(dados.total))
+    if (dados.observacao?.trim()) {
+      adicionar(pagina.body, 'h2', dados.labelObservacao)
+      adicionar(pagina.body, 'p', dados.observacao).className = 'observacao'
+    }
 
-  abrirImpressao(frame, janela)
+    await imagem.decode().catch(() => imagem.remove())
+    abrirImpressao(frame, janela)
+  } catch (error) {
+    frame.remove()
+    throw error
+  }
 }
 
 function abrirImpressao(frame: HTMLIFrameElement, janela: Window) {
@@ -278,13 +303,10 @@ export async function imprimirRelatorio(
       th { vertical-align: bottom; }
       .numero { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
       .cabecalho { padding: 0 0 10px; font-weight: normal; }
-      .titulo { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-      .titulo img { width: 26mm; max-height: 12mm; object-fit: contain; }
-      h1 { font-size: 17pt; margin: 0 0 8px; }
+      ${estiloCabecalho}
       .resumo { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-top: 8px; }
       .filtros { margin: 0; }
       .registros { margin: 0 0 0 auto; font-size: 11pt; font-weight: bold; white-space: nowrap; }
-      .subtitulo { margin: 0; }
       .vazio { text-align: center; padding-top: 10px; }
     `,
     )
@@ -295,18 +317,7 @@ export async function imprimirRelatorio(
     const cabecalho = adicionar(adicionar(topo, 'tr'), 'td')
     cabecalho.colSpan = campos.length
     cabecalho.className = 'cabecalho'
-    const linhaTitulo = adicionar(cabecalho, 'div')
-    linhaTitulo.className = 'titulo'
-    const texto = adicionar(linhaTitulo, 'div')
-    adicionar(texto, 'h1', titulo)
-    adicionar(
-      texto,
-      'p',
-      'Usuário: ' + usuario + ' · ' + formatarDataRelatorio(new Date()),
-    ).className = 'subtitulo'
-    const imagem = adicionar(linhaTitulo, 'img')
-    imagem.src = new URL(logo, window.location.href).href
-    imagem.alt = 'AutoGarage'
+    const imagem = adicionarCabecalho(cabecalho, titulo, usuario)
 
     const resumo = adicionar(cabecalho, 'div')
     resumo.className = 'resumo'

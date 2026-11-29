@@ -1,23 +1,45 @@
 <script setup lang="ts">
 import { usePageLoad } from '@/composables/usePageLoad'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
+import Menu from 'primevue/menu'
+import RelatorioOsDialog from '@/components/dialogs/RelatorioOsDialog.vue'
+import RelatorioVendasDialog from '@/components/dialogs/RelatorioVendasDialog.vue'
+import SelectButton from 'primevue/selectbutton'
+import { getResumoVendas } from '@/services/faturamento.service'
+import { formatCurrencyOrdem } from '@/services/ordem-servico.service'
 import FiltroData from '@/components/field/FiltroData.vue'
-import { dateInterval } from '@/services/date-range.service'
+import { currentMonthDates, dateInterval } from '@/services/date-range.service'
 import { getOrdersPage } from '@/services/ordem-api.service'
 import { useAppToast } from '@/services/toast.service'
 import { useUtilStore } from '@/stores/util.store'
 
-const today = new Date()
-const startDate = new Date(today)
-startDate.setDate(today.getDate() - 29)
-const dates = ref<(Date | null)[]>([startDate, today])
+const dates = ref<(Date | null)[]>(currentMonthDates())
 const selectedDates = computed(() => dateInterval(dates.value))
 const orderCounts = ref<number[]>([])
 const loading = ref(false)
 const { normalizeError, canRead } = useUtilStore()
 const router = useRouter()
 const showIndicators = computed(() => canRead('GERAL') && canRead('ORDEM_SERVICO'))
+const showSales = computed(() => canRead('GERAL') && canRead('FATURAMENTO'))
+const resumoVendas = ref<Awaited<ReturnType<typeof getResumoVendas>>['dados']>()
+const filtroGrafico = ref<'total' | 'produtos' | 'servicos'>('total')
+const filtrosGrafico = [
+  { label: 'Tudo', value: 'total' },
+  { label: 'Produtos', value: 'produtos' },
+  { label: 'Serviços', value: 'servicos' },
+]
+const meses = computed(() => (resumoVendas.value?.meses ?? []).map((mes) => ({
+  chave: mes.mes,
+  rotulo: mes.mes.slice(5) + '/' + mes.mes.slice(2, 4),
+  valor: mes[filtroGrafico.value],
+})))
+const maiorValor = computed(() => Math.max(1, ...meses.value.map(({ valor }) => valor)))
+const vendas = [
+  { status: 'ABERTA', titulo: 'Vendas abertas', icone: 'pi-shopping-cart', cor: 'blue' },
+  { status: 'FATURADA', titulo: 'Vendas faturadas', icone: 'pi-check-circle', cor: 'green' },
+  { status: 'CANCELADA', titulo: 'Vendas canceladas', icone: 'pi-ban', cor: 'red' },
+] as const
 const { showError } = useAppToast()
 
 const indicadores = [
@@ -51,56 +73,43 @@ const indicadores = [
   },
 ]
 
+let consulta = 0
+
 async function loadIndicators() {
+  const atual = ++consulta
   const range = selectedDates.value
   orderCounts.value = []
-  if (!range || !showIndicators.value) return
-  loading.value = true
-  try {
-    orderCounts.value = await Promise.all(
-      indicadores.map(async ({ status }) => {
-        const { pagination } = await getOrdersPage(1, 1, '', { ...range, status })
-        return pagination.total
-      }),
-    )
-  } catch (error) {
-    showError(normalizeError(error))
-  } finally {
-    loading.value = false
-  }
+  loading.value = Boolean(range && (showIndicators.value || showSales.value))
+  if (!range || !loading.value) return
+  const [ordens, vendas] = await Promise.allSettled([
+    showIndicators.value
+      ? Promise.all(indicadores.map(async ({ status }) => {
+          const { pagination } = await getOrdersPage(1, 1, '', { ...range, status })
+          return pagination.total
+        }))
+      : Promise.resolve([]),
+    showSales.value ? getResumoVendas(range) : Promise.resolve(undefined),
+  ])
+  if (atual !== consulta) return
+  loading.value = false
+  if (ordens.status === 'fulfilled') orderCounts.value = ordens.value
+  if (vendas.status === 'fulfilled') resumoVendas.value = vendas.value?.dados
+  const falha = [ordens, vendas].find((resultado) => resultado.status === 'rejected')
+  if (falha) showError(normalizeError(falha.reason))
 }
 
 const atalhos = [
   {
     titulo: 'Painel de O.S.',
-    descricao: 'Acompanhe os serviços da oficina',
     icone: 'pi-th-large',
     rota: 'ordem-servico-painel',
   },
   {
-    titulo: 'Pessoas',
-    descricao: 'Consulte clientes e fornecedores',
-    icone: 'pi-users',
-    rota: 'pessoa',
-  },
-  {
-    titulo: 'Produtos',
-    descricao: 'Acesse o catálogo de produtos',
-    icone: 'pi-box',
-    rota: 'produto',
-  },
-  {
-    titulo: 'Serviços',
-    descricao: 'Consulte os serviços disponíveis',
-    icone: 'pi-wrench',
-    rota: 'servico',
-  },
-  {
     titulo: 'Vendas',
-    descricao: 'Consulte e registre vendas',
     icone: 'pi-shopping-cart',
     rota: 'faturamento-vendas',
   },
+
 ]
 const visibleShortcuts = computed(() =>
   atalhos.filter((shortcut) => {
@@ -108,20 +117,31 @@ const visibleShortcuts = computed(() =>
     return module && canRead(module)
   }),
 )
-watch([selectedDates, showIndicators], loadIndicators)
+const showReports = computed(() => canRead('RELATORIOS'))
+const reportMenu = useTemplateRef('reportMenu')
+const relatorioOsVisible = ref(false)
+const relatorioVendasVisible = ref(false)
+const tipoRelatorioVenda = ref<'vendas' | 'ranking'>('vendas')
+
+function abrirRelatorioVenda(tipo: 'vendas' | 'ranking') {
+  tipoRelatorioVenda.value = tipo
+  relatorioVendasVisible.value = true
+}
+
+const relatorios = [
+  { label: 'Relatório de O.S', icon: 'pi pi-file', command: () => (relatorioOsVisible.value = true) },
+  { label: 'Relatório de Venda', icon: 'pi pi-file', command: () => abrirRelatorioVenda('vendas') },
+  { label: 'Ranking de itens vendidos', icon: 'pi pi-chart-bar', command: () => abrirRelatorioVenda('ranking') },
+]
+
+watch([selectedDates, showIndicators, showSales], loadIndicators)
 usePageLoad(loadIndicators)
 </script>
 
 <template>
   <div class="dashboard">
-    <section v-if="showIndicators" aria-labelledby="resumo-titulo">
-      <div class="section-heading">
-        <div>
-          <h2 id="resumo-titulo">Visão geral da oficina</h2>
-          <p>O.S. por data de entrada no período selecionado.</p>
-        </div>
-        <FiltroData v-model="dates" :disabled="loading" />
-      </div>
+    <FiltroData v-if="showIndicators || showSales" v-model="dates" />
+    <section v-if="showIndicators" aria-label="Indicadores de ordens de serviço">
       <div class="indicators" :aria-busy="loading">
         <RouterLink
           v-for="(indicador, index) in indicadores"
@@ -144,37 +164,103 @@ usePageLoad(loadIndicators)
         </RouterLink>
       </div>
     </section>
-    <section
-      v-if="canRead('GERAL') && visibleShortcuts.length"
-      class="shortcuts-container"
-      aria-labelledby="atalhos-titulo"
+    <div
+      v-if="showSales || (canRead('GERAL') && (visibleShortcuts.length || showReports))"
+      :class="{ 'sales-overview': showSales }"
     >
-      <div class="section-heading">
-        <div>
-          <h2 id="atalhos-titulo">Atalhos</h2>
-        </div>
-      </div>
-      <div class="shortcuts">
-        <RouterLink
-          v-for="atalho in visibleShortcuts"
-          :key="atalho.rota"
-          :to="{ name: atalho.rota }"
-          class="shortcut"
-        >
-          <span class="shortcut-icon">
-            <i class="pi" :class="atalho.icone" aria-hidden="true"></i>
-          </span>
-          <div>
-            <h3>{{ atalho.titulo }}</h3>
-            <p>{{ atalho.descricao }}</p>
+      <div class="sales-left">
+        <section v-if="showSales" aria-label="Indicadores de vendas">
+          <div class="indicators sales-indicators" :aria-busy="loading">
+            <RouterLink
+              v-for="venda in vendas"
+              :key="venda.status"
+              :to="{ name: 'faturamento-vendas', query: { ...selectedDates, status: venda.status } }"
+              class="indicator"
+              :class="venda.cor"
+            >
+              <div class="indicator-heading">
+                <h3>{{ venda.titulo }}</h3>
+                <span class="indicator-icon">
+                  <i class="pi" :class="venda.icone" aria-hidden="true"></i>
+                </span>
+              </div>
+              <strong class="indicator-value">
+                {{ selectedDates && !loading ? (resumoVendas?.contagens[venda.status] ?? (resumoVendas ? 0 : null)) : null }}
+              </strong>
+            </RouterLink>
           </div>
-          <i class="pi pi-angle-right shortcut-arrow" aria-hidden="true"></i>
-        </RouterLink>
+        </section>
+        <fieldset
+          v-if="canRead('GERAL') && (visibleShortcuts.length || showReports)"
+          class="shortcuts-fieldset"
+        >
+          <legend>Atalhos</legend>
+          <nav class="shortcuts" aria-label="Atalhos">
+            <RouterLink
+              v-for="atalho in visibleShortcuts"
+              :key="atalho.rota"
+              :to="{ name: atalho.rota }"
+              class="shortcut"
+            >
+              <span class="shortcut-icon">
+                <i class="pi" :class="atalho.icone" aria-hidden="true"></i>
+              </span>
+              <span>{{ atalho.titulo }}</span>
+            </RouterLink>
+            <button
+              v-if="showReports"
+              type="button"
+              class="shortcut"
+              aria-haspopup="menu"
+              aria-controls="home-report-menu"
+              @click="reportMenu?.toggle($event)"
+            >
+              <span class="shortcut-icon"><i class="pi pi-chart-bar" aria-hidden="true"></i></span>
+              <span>Relatórios</span>
+              <i class="pi pi-angle-down shortcut-arrow" aria-hidden="true"></i>
+            </button>
+            <Menu v-if="showReports" id="home-report-menu" ref="reportMenu" :model="relatorios" popup />
+          </nav>
+        </fieldset>
       </div>
-    </section>
-    <p v-if="!canRead('GERAL') || (!showIndicators && !visibleShortcuts.length)">
+      <section v-if="showSales" class="shortcuts-container sales-chart" aria-labelledby="faturamento-titulo">
+        <div class="section-heading">
+          <div>
+            <h2 id="faturamento-titulo">Faturamento mensal</h2>
+            <p>Valor total em vendas faturadas nos últimos 12 meses</p>
+          </div>
+          <SelectButton
+            v-model="filtroGrafico"
+            :options="filtrosGrafico"
+            option-label="label"
+            option-value="value"
+            :allow-empty="false"
+            size="small"
+            aria-label="Tipo de faturamento"
+          />
+        </div>
+        <div v-if="meses.length" class="chart-scroll">
+          <ul class="chart" aria-label="Valor por mês">
+            <li v-for="mes in meses" :key="mes.chave">
+              <div class="bar-space" :class="{ 'empty-month': !mes.valor }">
+                <div v-if="mes.valor" class="bar" :style="{ height: (100 * mes.valor / maiorValor) + '%' }">
+                  <span>{{ formatCurrencyOrdem(mes.valor) }}</span>
+                </div>
+              </div>
+              <span>{{ mes.rotulo }}</span>
+            </li>
+          </ul>
+        </div>
+        <p v-else-if="loading">Carregando faturamento…</p>
+      </section>
+    </div>
+    <p v-if="!canRead('GERAL') || (!showIndicators && !showSales && !visibleShortcuts.length && !showReports)">
       Selecione um módulo disponível no menu ou solicite acesso à Administração.
     </p>
+    <template v-if="showReports && canRead('GERAL')">
+      <RelatorioOsDialog v-model:visible="relatorioOsVisible" />
+      <RelatorioVendasDialog v-model:visible="relatorioVendasVisible" :tipo="tipoRelatorioVenda" />
+    </template>
   </div>
 </template>
 
@@ -214,6 +300,85 @@ p {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
+}
+.sales-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 16px;
+}
+.sales-left {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 16px;
+}
+.sales-chart {
+  min-width: 0;
+  padding: 16px;
+}
+.sales-chart .section-heading {
+  margin-bottom: 12px;
+}
+.sales-indicators .indicator {
+  padding: 12px;
+}
+.sales-indicators .indicator-value {
+  margin-top: 8px;
+  font-size: 1.9rem;
+}
+.sales-indicators .indicator-icon {
+  width: 30px;
+  height: 30px;
+  font-size: 1rem;
+}
+.sales-indicators {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.chart-scroll {
+  overflow-x: auto;
+}
+.chart {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 34rem;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 8px;
+}
+.chart li {
+  display: grid;
+  text-align: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--p-text-muted-color);
+}
+.bar-space {
+  height: 124px;
+  padding-top: 24px;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  border-bottom: 1px solid var(--p-surface-200);
+}
+.empty-month {
+  border-bottom-color: transparent;
+}
+.bar {
+  position: relative;
+  width: 60%;
+  border-radius: 4px 4px 0 0;
+  background: var(--p-primary-500);
+}
+.bar span {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: var(--p-text-color);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
 }
 .indicator {
   text-decoration: none;
@@ -318,16 +483,34 @@ h3 {
   padding: 24px;
   background: var(--p-content-background);
 }
+.shortcuts-fieldset {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--p-surface-200);
+  border-radius: 12px;
+  background: var(--p-content-background);
+}
+.shortcuts-fieldset legend {
+  margin-left: 4px;
+  padding-inline: 8px;
+  color: var(--p-text-color);
+  font-weight: 600;
+}
 .shortcuts {
+  flex: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  align-content: center;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
 .shortcut {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 16px;
+  padding: 10px;
   border: 1px solid var(--p-surface-200);
   border-radius: 10px;
   text-decoration: none;
@@ -336,11 +519,19 @@ h3 {
     background 0.15s,
     border-color 0.15s;
 }
+button.shortcut {
+  background: var(--p-content-background);
+  cursor: pointer;
+  text-align: left;
+}
+.shortcut:focus-visible,
 .shortcut:hover {
   background: var(--p-primary-50);
   border-color: var(--p-primary-300);
 }
 .shortcut-icon {
+  width: 32px;
+  height: 32px;
   color: var(--p-primary-700);
   background: var(--p-primary-50);
   font-size: 1.2rem;
@@ -358,9 +549,17 @@ a:focus-visible {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+@media (max-width: 1050px) {
+  .sales-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (max-width: 768px) {
   .indicators {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sales-indicators {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .empty-state {
     flex-wrap: wrap;

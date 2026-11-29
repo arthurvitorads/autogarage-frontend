@@ -40,19 +40,6 @@ export async function apiRequest<T, TResponse extends IApiResponse<T> = IApiResp
   return result
 }
 
-export async function apiList<T>(endpoint: string): Promise<T[]> {
-  const records: T[] = []
-  let page = 1
-  let hasNextPage: boolean
-  do {
-    const { dados, pagination } = await apiPage<T>(endpoint, page, 100)
-    records.push(...dados)
-    hasNextPage = pagination.hasNextPage
-    page++
-  } while (hasNextPage)
-  return records
-}
-
 export function apiPage<T>(
   endpoint: string,
   page: number,

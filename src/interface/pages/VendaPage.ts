@@ -1,6 +1,5 @@
 import type { IDialogProps } from '@/interface/dialog'
 import type { IAdmOrdemServico, ICadPessoa, IAdmVenda } from '@/interface/tables'
-import type { IPageResponse } from '@/interface/api-response'
 
 export type TSaleCustomer = Pick<
   ICadPessoa,
@@ -42,32 +41,6 @@ export interface IManutVenda extends IAjustesVenda {
   ca_chave_requisicao?: string
   an_obs: string
   itens: IManutItemVenda[]
-}
-
-export interface ITimeReport {
-  cn_item: string
-  cn_ordem: string
-  nm_ordem: number
-  an_descr: string
-  an_cliente: string
-  an_responsavel: string
-  qt_quantidade: number
-  qt_tempo_segundos: number
-  dt_finalizacao: string
-  intervalos: { dt_inicio: string; dt_fim: string; qt_segundos: number; ca_encerramento: string }[]
-}
-
-export interface ITimeReportResponse extends IPageResponse<ITimeReport> {
-  resumo: {
-    qt_servicos: number
-    qt_media_segundos: number
-    qt_menor_segundos: number
-    qt_maior_segundos: number
-  }
-}
-
-export interface ISaleReportResponse extends IPageResponse<IAdmVenda> {
-  resumo: { qt_vendas: number; vl_total: number }
 }
 
 export interface ISaleDraftItem extends IManutItemVenda {

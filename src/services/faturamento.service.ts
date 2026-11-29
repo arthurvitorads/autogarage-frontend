@@ -14,13 +14,14 @@ export function getSalesPage(
   limit: number,
   search: string,
   status?: IAdmVenda['ca_status'] | null,
+  periodo?: { inicio: string; fim: string } | null,
 ) {
   return apiPage<IAdmVenda>(
     '/faturamento/vendas/view',
     page,
     limit,
     search,
-    status ? { ca_status: status } : {},
+    { ...periodo, ...(status ? { ca_status: status } : {}) },
   )
 }
 
@@ -45,3 +46,10 @@ export const statusVenda = [
   { value: 'CANCELADA', label: 'Cancelada', severity: 'danger' },
   { value: 'FATURADA', label: 'Faturada', severity: 'success' },
 ] as const
+
+export function getResumoVendas(periodo: { inicio: string; fim: string }) {
+  return apiRequest<{
+    contagens: Partial<Record<IAdmVenda['ca_status'], number>>
+    meses: { mes: string; total: number; produtos: number; servicos: number }[]
+  }>('/faturamento/vendas/resumo/view', periodo)
+}
