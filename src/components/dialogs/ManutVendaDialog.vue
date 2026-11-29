@@ -31,6 +31,7 @@ import {
 import { calcularTotalItemOrdem, formatCurrencyOrdem } from '@/services/ordem-servico.service'
 import { formatDateTime, maskCpf, maskCnpj, maskTelefone } from '@/services/util.service'
 import { useAppToast } from '@/services/toast.service'
+import { imprimirVenda } from '@/services/impressao.service'
 import { useConfirmacao } from '@/composables/useConfirmacao'
 import { useUtilStore } from '@/stores/util.store'
 import config from '@/config/VendaPageConfig.json'
@@ -41,6 +42,15 @@ const { canWrite, setLoading, normalizeError } = useUtilStore()
 const { showError, showWarn, showSuccess } = useAppToast()
 const confirmar = useConfirmacao()
 const vendaAtual = ref<IAdmVenda | null>(null)
+
+function imprimir() {
+  if (!vendaAtual.value) return
+  try {
+    imprimirVenda(vendaAtual.value)
+  } catch (error) {
+    showError(normalizeError(error))
+  }
+}
 const formData = reactive(SaleModel.createForm())
 const item = reactive(SaleModel.createItem())
 const itemVisible = ref(false)
@@ -501,6 +511,16 @@ watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, 
     </div>
     <template #footer>
       <div class="flex w-full flex-wrap items-center justify-end gap-2">
+        <Button
+          v-if="vendaAtual"
+          type="button"
+          label="Imprimir"
+          icon="pi pi-print"
+          severity="secondary"
+          outlined
+          class="mr-auto"
+          @click="imprimir"
+        />
         <Button
           label="Fechar"
           severity="secondary"

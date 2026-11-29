@@ -60,6 +60,7 @@ import {
   validarDadosOrdem as validateOrderData,
 } from '@/services/ordem-servico.service'
 import { useAppToast } from '@/services/toast.service'
+import { imprimirOrdem, podeImprimirOrdem } from '@/services/impressao.service'
 import { useUtilStore } from '@/stores/util.store'
 import { useOrdemServicoStore as useServiceOrderStore } from '@/stores/ordem-servico.store'
 
@@ -85,6 +86,20 @@ const classificationDialogVisible = ref(false)
 const marcaVeiculoVisible = ref(false)
 const modeloVeiculoVisible = ref(false)
 const ordemAtual = ref<IAdmOrdemServico | null>(null)
+const podeImprimir = computed(() => !!ordemAtual.value && podeImprimirOrdem(ordemAtual.value))
+
+function imprimir() {
+  const ordem = ordemAtual.value
+  if (!ordem) return
+  const classificacao = classifications.value.find(
+    (item) => item.cn_classificacao_os === ordem.cn_classificacao_os,
+  )
+  try {
+    imprimirOrdem(ordem, classificacao?.an_descr)
+  } catch (error) {
+    showError(normalizeError(error))
+  }
+}
 const podeEditar = computed(
   () =>
     canWrite('ORDEM_SERVICO') &&
@@ -968,6 +983,16 @@ watch(
     </FormPage>
     <template #footer>
       <div class="flex w-full justify-end gap-2 border-t border-surface-200 pt-4">
+        <Button
+          v-if="podeImprimir"
+          type="button"
+          label="Imprimir"
+          icon="pi pi-print"
+          severity="secondary"
+          outlined
+          class="mr-auto"
+          @click="imprimir"
+        />
         <Button
           type="button"
           :label="podeEditar ? 'Cancelar' : 'Fechar'"

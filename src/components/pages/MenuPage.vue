@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import RelatorioVendasDialog from '@/components/dialogs/RelatorioVendasDialog.vue'
+import RelatorioOsDialog from '@/components/dialogs/RelatorioOsDialog.vue'
 import logoClara from '@/assets/img/logo_clara.png'
 
 import { computed, ref, watch, onMounted } from 'vue'
@@ -29,6 +31,14 @@ defineProps<{
 const route = useRoute()
 const { canRead } = useUtilStore()
 
+const relatorioOsVisible = ref(false)
+const relatorioVendasVisible = ref(false)
+const tipoRelatorioVenda = ref<'vendas' | 'ranking'>('vendas')
+
+function abrirRelatorioVenda(tipo: 'vendas' | 'ranking') {
+  tipoRelatorioVenda.value = tipo
+  relatorioVendasVisible.value = true
+}
 const expandedKeys = ref<Record<string, boolean>>({})
 
 interface IMenuItem {
@@ -149,7 +159,29 @@ const modules = [
     access: 'RELATORIOS',
     label: 'Relatórios',
     icon: 'chart-bar',
-    items: [],
+    items: [
+      {
+        key: 'relatorios:ordens',
+        label: 'Relatório de O.S',
+        icon: 'file',
+        route: '',
+        openDialog: () => (relatorioOsVisible.value = true),
+      },
+      {
+        key: 'relatorios:vendas',
+        label: 'Relatório de Venda',
+        icon: 'file',
+        route: '',
+        openDialog: () => abrirRelatorioVenda('vendas'),
+      },
+      {
+        key: 'relatorios:ranking-vendas',
+        label: 'Ranking de itens vendidos',
+        icon: 'chart-bar',
+        route: '',
+        openDialog: () => abrirRelatorioVenda('ranking'),
+      },
+    ],
   },
   {
     key: 'admin',
@@ -242,6 +274,8 @@ onMounted(openCurrentModule)
       </nav>
     </div>
   </aside>
+  <RelatorioOsDialog v-model:visible="relatorioOsVisible" />
+  <RelatorioVendasDialog v-model:visible="relatorioVendasVisible" :tipo="tipoRelatorioVenda" />
   <CategoriaProdutoDialog v-model:visible="productCategoryDialogVisible" />
   <CategoriaServicoDialog v-model:visible="serviceCategoryDialogVisible" />
   <MarcaDialog v-model:visible="brandDialogVisible" />
