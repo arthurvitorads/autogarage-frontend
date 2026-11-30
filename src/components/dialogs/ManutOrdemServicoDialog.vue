@@ -6,7 +6,7 @@ import Fieldset from 'primevue/fieldset'
 import { ServiceOrderModel } from '@/models/service-order.model'
 import type { IFormPageRef } from '@/interface/util'
 import { useConfirmacao as useConfirmation } from '@/composables/useConfirmacao'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, useId, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 
 import InputText from 'primevue/inputtext'
@@ -88,6 +88,7 @@ const marcaVeiculoVisible = ref(false)
 const modeloVeiculoVisible = ref(false)
 const ordemAtual = ref<IAdmOrdemServico | null>(null)
 const podeImprimir = computed(() => !!ordemAtual.value && podeImprimirOrdem(ordemAtual.value))
+const tituloId = useId()
 
 async function imprimir() {
   const ordem = ordemAtual.value
@@ -543,7 +544,7 @@ watch(
   <Dialog
     :visible="visible"
     @update:visible="emit('update:visible', $event)"
-    :header="ordemAtual ? (podeEditar ? 'Editar O.S.' : 'Detalhes da O.S.') : 'Nova O.S.'"
+    :aria-labelledby="tituloId"
     modal
     :closeOnEscape="!personDialogVisible && !classificationDialogVisible"
     contentClass="min-h-0 flex-1"
@@ -555,6 +556,23 @@ watch(
       maxHeight: 'calc(100dvh - 8px)',
     }"
   >
+    <template #header>
+      <div class="mr-2 flex min-w-0 flex-1 items-center justify-between gap-2">
+        <span :id="tituloId" class="p-dialog-title">
+          {{ ordemAtual ? (podeEditar ? 'Editar O.S.' : 'Detalhes da O.S.') : 'Nova O.S.' }}
+        </span>
+        <Button
+          v-if="podeImprimir"
+          type="button"
+          label="Imprimir"
+          icon="pi pi-print"
+          size="small"
+          severity="secondary"
+          outlined
+          @click="imprimir"
+        />
+      </div>
+    </template>
     <FormPage
       ref="formRef"
       :key="formKey"
@@ -568,24 +586,9 @@ watch(
       :validate="validateForm"
       @submit="onSubmit"
     >
-      <div
-        v-if="podeImprimir || ordemAtual?.an_motivo_cancelamento"
-        class="flex flex-wrap items-center gap-2"
-      >
-        <p v-if="ordemAtual?.an_motivo_cancelamento" class="text-sm text-red-700">
-          Motivo do cancelamento: {{ ordemAtual.an_motivo_cancelamento }}
-        </p>
-        <Button
-          v-if="podeImprimir"
-          type="button"
-          label="Imprimir"
-          icon="pi pi-print"
-          severity="secondary"
-          outlined
-          class="ml-auto"
-          @click="imprimir"
-        />
-      </div>
+      <p v-if="ordemAtual?.an_motivo_cancelamento" class="text-sm text-red-700">
+        Motivo do cancelamento: {{ ordemAtual.an_motivo_cancelamento }}
+      </p>
       <Fieldset legend="Dados do cliente">
         <dl
           class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"

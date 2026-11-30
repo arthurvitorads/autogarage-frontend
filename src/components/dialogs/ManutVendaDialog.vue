@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, useId, watch } from 'vue'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import Fieldset from 'primevue/fieldset'
@@ -43,6 +43,7 @@ const { canWrite, setLoading, normalizeError } = utilStore
 const { showError, showWarn, showSuccess } = useAppToast()
 const confirmar = useConfirmacao()
 const vendaAtual = ref<IAdmVenda | null>(null)
+const tituloId = useId()
 
 async function imprimir() {
   if (!vendaAtual.value) return
@@ -422,13 +423,30 @@ watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, 
 <template>
   <Dialog
     :visible="visible"
-    :header="!editavel ? 'Detalhes da venda' : vendaAtual ? 'Faturar venda' : 'Registrar venda'"
+    :aria-labelledby="tituloId"
     modal
     contentClass="flex min-h-0 flex-1 flex-col gap-3"
     :style="{ width: '92rem', maxWidth: '96vw', height: 'min(58rem, 96dvh)' }"
     @update:visible="emit('update:visible', $event)"
   >
-    <div v-if="numeroOrdem || vendaAtual" class="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+    <template #header>
+      <div class="mr-2 flex min-w-0 flex-1 items-center justify-between gap-2">
+        <span :id="tituloId" class="p-dialog-title">
+          {{ !editavel ? 'Detalhes da venda' : vendaAtual ? 'Faturar venda' : 'Registrar venda' }}
+        </span>
+        <Button
+          v-if="vendaAtual"
+          type="button"
+          label="Imprimir"
+          icon="pi pi-print"
+          size="small"
+          severity="secondary"
+          outlined
+          @click="imprimir"
+        />
+      </div>
+    </template>
+    <div v-if="numeroOrdem || vendaAtual" class="flex flex-wrap gap-x-5 gap-y-1 text-sm">
       <span v-if="numeroOrdem"><b>O.S.</b> #{{ String(numeroOrdem).padStart(6, '0') }}</span>
       <span v-if="vendaAtual"><b>Venda</b> #{{ vendaAtual.cn_venda }}</span>
       <span v-if="vendaAtual"
@@ -438,18 +456,6 @@ watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, 
       <span v-if="vendaAtual?.dt_faturamento"
         ><b>Dt. faturamento</b> {{ formatDateTime(vendaAtual.dt_faturamento) }}</span
       >
-      <Button
-        v-if="vendaAtual"
-        type="button"
-        label="Imprimir"
-        icon="pi pi-print"
-        aria-label="Imprimir venda"
-        title="Imprimir venda"
-        severity="secondary"
-        outlined
-        class="ml-auto"
-        @click="imprimir"
-      />
     </div>
     <Fieldset>
       <template #legend>
