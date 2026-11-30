@@ -77,6 +77,11 @@ async function imprimir() {
     ...(marca.value ? { an_marca: marca.value } : {}),
     ...(modelo.value ? { an_modelo: modelo.value } : {}),
   }
+  if (!Object.keys(filtros).length) {
+    showWarn('Informe pelo menos um filtro.')
+    return
+  }
+
   const filtrosImpressos = [
     [
       'Período',

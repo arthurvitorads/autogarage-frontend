@@ -81,6 +81,11 @@ async function imprimir() {
     showWarn('Selecione a data inicial e a data final.')
     return
   }
+  const temFiltro = ranking.value ? tipoItem.value : status.value || cliente.value || vinculo.value
+  if (!intervalo && !temFiltro) {
+    showWarn('Informe pelo menos um filtro.')
+    return
+  }
   const filtroPeriodo = intervalo
     ? datas.map((data) => data?.toLocaleDateString('pt-BR')).join(' a ')
     : ''

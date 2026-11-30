@@ -21,7 +21,7 @@ import type {
 } from '@/interface/pages/OrdemServicoPage'
 
 export function getOrder(id: TServiceOrderCode) {
-  return apiRequest<IAdmOrdemServico>('/ordensServico/detalhar', { cn_ordem: id })
+  return apiRequest<IAdmOrdemServico>('/ordensServico/view', { cn_ordem: id })
 }
 
 export function getClassifications() {
@@ -60,7 +60,7 @@ export function lookupOrderPlate(plate: string) {
   return apiRequest<Pick<
     IServiceOrderVehicle,
     'an_marca' | 'an_modelo' | 'nm_ano' | 'an_cor'
-  > | null>('/ordensServico/consultar-placa', { an_placa: plate })
+  > | null>('/ordensServico/placa', { an_placa: plate })
 }
 
 export function getOrderEvidences(id: TServiceOrderCode) {

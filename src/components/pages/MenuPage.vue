@@ -64,9 +64,9 @@ const modules = [
     label: 'Cadastros',
     icon: 'folder',
     items: [
-      { key: 'cadastros:pessoa', label: 'Pessoas', icon: 'users', route: '/cadastros/pessoa' },
-      { key: 'cadastros:produto', label: 'Produtos', icon: 'box', route: '/cadastros/produto' },
-      { key: 'cadastros:servico', label: 'Serviços', icon: 'wrench', route: '/cadastros/servico' },
+      { key: 'cadastros:pessoa', label: 'Pessoas', icon: 'users', route: '/cad/pessoa' },
+      { key: 'cadastros:produto', label: 'Produtos', icon: 'box', route: '/cad/produto' },
+      { key: 'cadastros:servico', label: 'Serviços', icon: 'wrench', route: '/cad/servico' },
       {
         key: 'cadastros:auxiliares',
         label: 'Auxiliares',
@@ -136,7 +136,7 @@ const modules = [
         key: 'ordem-servico:painel',
         label: 'Painel',
         icon: 'th-large',
-        route: '/ordem-servico/painel',
+        route: '/ord/painel',
       },
     ],
   },
@@ -150,7 +150,7 @@ const modules = [
         key: 'faturamento:vendas',
         label: 'Vendas',
         icon: 'shopping-cart',
-        route: '/faturamento/vendas',
+        route: '/fat/vendas',
       },
     ],
   },
@@ -189,8 +189,8 @@ const modules = [
     label: 'Administração',
     icon: 'database',
     items: [
-      { key: 'admin:usuario', label: 'Usuário', icon: 'user-plus', route: '/administracao/usuario' },
-      { key: 'admin:perfil', label: 'Perfil', icon: 'book', route: '/administracao/perfil' },
+      { key: 'admin:usuario', label: 'Usuário', icon: 'user-plus', route: '/adm/usuario' },
+      { key: 'admin:perfil', label: 'Perfil', icon: 'book', route: '/adm/perfil' },
     ],
   },
 ] satisfies {

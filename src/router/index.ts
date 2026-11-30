@@ -54,7 +54,8 @@ const router = createRouter({
           },
         },
         {
-          path: 'cadastros/pessoa',
+          path: 'cad/pessoa',
+          alias: '/cadastros/pessoa',
           name: 'pessoa',
           component: PessoaPage,
           meta: {
@@ -63,7 +64,8 @@ const router = createRouter({
           },
         },
         {
-          path: 'cadastros/produto',
+          path: 'cad/produto',
+          alias: '/cadastros/produto',
           name: 'produto',
           component: ProdutoPage,
           meta: {
@@ -72,7 +74,8 @@ const router = createRouter({
           },
         },
         {
-          path: 'cadastros/servico',
+          path: 'cad/servico',
+          alias: '/cadastros/servico',
           name: 'servico',
           component: ServicoPage,
           meta: {
@@ -81,25 +84,29 @@ const router = createRouter({
           },
         },
         {
-          path: 'ordem-servico/painel',
+          path: 'ord/painel',
+          alias: '/ordem-servico/painel',
           name: 'ordem-servico-painel',
           component: OrdemServicoPainelPage,
           meta: { module: 'ORDEM_SERVICO', title: 'Painel de O.S. | AutoGarage' },
         },
         {
-          path: 'ordem-servico/painel/:id',
+          path: 'ord/painel/:id',
+          alias: '/ordem-servico/painel/:id',
           name: 'ordem-servico-detalhe',
           component: OrdemServicoDetalhePage,
           meta: { module: 'ORDEM_SERVICO', title: 'Ordem de Serviço | AutoGarage' },
         },
         {
-          path: 'faturamento/vendas',
+          path: 'fat/vendas',
+          alias: '/faturamento/vendas',
           name: 'faturamento-vendas',
           component: VendaPage,
           meta: { module: 'FATURAMENTO', title: 'Vendas | AutoGarage' },
         },
         {
-          path: 'administracao/usuario',
+          path: 'adm/usuario',
+          alias: '/administracao/usuario',
           name: 'usuario',
           component: UsuarioPage,
           meta: {
@@ -108,7 +115,8 @@ const router = createRouter({
           },
         },
         {
-          path: 'administracao/perfil',
+          path: 'adm/perfil',
+          alias: '/administracao/perfil',
           name: 'perfil',
           component: PerfilPage,
           meta: {
@@ -118,6 +126,7 @@ const router = createRouter({
         },
       ],
     },
+    { path: '/adm/pessoa', redirect: { name: 'pessoa' } },
     { path: '/pessoa', redirect: { name: 'pessoa' } },
     { path: '/produto', redirect: { name: 'produto' } },
     { path: '/servico', redirect: { name: 'servico' } },
