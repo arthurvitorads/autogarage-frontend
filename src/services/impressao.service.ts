@@ -282,6 +282,7 @@ export async function imprimirRelatorio(
   registros: readonly (readonly string[])[],
   filtros: readonly (readonly [string, string])[],
   usuario: string,
+  totalFaturamento?: string,
 ) {
   const { frame, pagina, janela } = criarPaginaImpressao(titulo)
   try {
@@ -308,6 +309,7 @@ export async function imprimirRelatorio(
       .filtros { margin: 0; }
       .registros { margin: 0 0 0 auto; font-size: 11pt; font-weight: bold; white-space: nowrap; }
       .vazio { text-align: center; padding-top: 10px; }
+      .total-faturamento { margin: 10px 0 0; text-align: right; font-size: 11pt; font-weight: bold; break-inside: avoid; }
     `,
     )
     const tabela = adicionar(pagina.body, 'table')
@@ -350,6 +352,10 @@ export async function imprimirRelatorio(
       const mensagem = adicionar(adicionar(corpo, 'tr'), 'td', 'Nenhum registro localizado')
       mensagem.colSpan = campos.length
       mensagem.className = 'vazio'
+    }
+    if (totalFaturamento !== undefined) {
+      adicionar(pagina.body, 'p', 'Total do faturamento: ' + totalFaturamento).className =
+        'total-faturamento'
     }
     await imagem.decode().catch(() => imagem.remove())
     abrirImpressao(frame, janela)

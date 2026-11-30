@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import Button from 'primevue/button'
+import Checkbox from 'primevue/checkbox'
 import DatePicker from 'primevue/datepicker'
 import Dialog from 'primevue/dialog'
 import FloatLabel from 'primevue/floatlabel'
@@ -26,6 +27,7 @@ const periodo = ref<(Date | null)[] | null>(currentMonthDates())
 const status = ref<IAdmVenda['ca_status'] | null>(null)
 const cliente = ref<string | null>(null)
 const vinculo = ref<'com' | 'sem' | null>(null)
+const mostrarTotais = ref(false)
 const tipoItem = ref<'PROD' | 'SERV' | null>(null)
 const clientes = ref<Awaited<ReturnType<typeof getClientesRelatorioVenda>>['dados']>([])
 const carregando = ref(false)
@@ -51,6 +53,7 @@ watch(
     status.value = null
     cliente.value = null
     vinculo.value = null
+    mostrarTotais.value = false
     tipoItem.value = null
     carregando.value = false
     if (ranking.value) return
@@ -82,6 +85,7 @@ async function imprimir() {
     ? datas.map((data) => data?.toLocaleDateString('pt-BR')).join(' a ')
     : ''
   const usuario = utilStore.user?.an_nome || utilStore.user?.an_email || 'Usuário não identificado'
+  const incluirTotais = mostrarTotais.value
   imprimindo.value = true
   utilStore.setLoading(true)
   try {
@@ -151,6 +155,11 @@ async function imprimir() {
           ['Vínculo', vinculos.find(({ value }) => value === vinculo.value)?.label ?? ''],
         ],
         usuario,
+        incluirTotais
+          ? formatCurrencyOrdem(
+              vendas.reduce((total, venda) => total + Math.round(venda.vl_total * 100), 0) / 100,
+            )
+          : undefined,
       )
     }
   } catch (error) {
@@ -243,6 +252,15 @@ async function imprimir() {
           />
           <label for="relatorio-venda-vinculo">Vínculo com O.S.</label>
         </FloatLabel>
+        <div class="flex items-center gap-2 sm:col-span-2">
+          <Checkbox
+            v-model="mostrarTotais"
+            inputId="relatorio-venda-mostrar-totais"
+            binary
+            :disabled="imprimindo"
+          />
+          <label for="relatorio-venda-mostrar-totais">Mostrar totais</label>
+        </div>
       </template>
     </form>
     <template #footer>
