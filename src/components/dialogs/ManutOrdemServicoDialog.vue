@@ -281,13 +281,26 @@ async function findPlate() {
   }
 }
 
-function readImage(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onerror = () => reject(new Error('Não foi possível ler a imagem.'))
-    reader.onload = () => resolve(String(reader.result).split(',', 2)[1] ?? '')
-    reader.readAsDataURL(file)
-  })
+async function prepararImagem(file: File) {
+  const imagem = await createImageBitmap(file)
+  try {
+    const escala = Math.min(0.85, 1600 / Math.max(imagem.width, imagem.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(imagem.width * escala))
+    canvas.height = Math.max(1, Math.round(imagem.height * escala))
+    const contexto = canvas.getContext('2d')
+    if (!contexto) throw new Error('Não foi possível preparar a imagem.')
+    contexto.drawImage(imagem, 0, 0, canvas.width, canvas.height)
+
+    const dataUrl = canvas.toDataURL('image/webp', 0.85)
+    const [, ca_mime, an_imagem_base64] = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(dataUrl) ?? []
+    if (!ca_mime || !an_imagem_base64 || an_imagem_base64.length > 4 * Math.ceil(evidenceSize / 3))
+      throw new Error('Não foi possível converter a imagem para uma evidência de até 1 MB.')
+
+    return { an_nome: file.name, an_descr: '', ca_mime, an_imagem_base64 }
+  } finally {
+    imagem.close()
+  }
 }
 
 function selectEvidences(event: Event) {
@@ -379,14 +392,7 @@ async function adicionarEvidencias(files: File[]) {
   const version = formKey.value
   readingFiles.value = true
   try {
-    const images = await Promise.all(
-      files.map(async (file) => ({
-        an_nome: file.name,
-        an_descr: '',
-        ca_mime: file.type,
-        bl_imagem: await readImage(file),
-      })),
-    )
+    const images = await Promise.all(files.map(prepararImagem))
     if (props.visible && version === formKey.value) {
       evidenceDraft.value = images.shift() ?? null
       evidenceQueue.value = images

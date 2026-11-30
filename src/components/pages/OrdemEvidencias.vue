@@ -30,7 +30,7 @@ const emit = defineEmits<{
       :class="compact ? 'w-44' : 'rounded border border-surface-200 p-2'"
     >
       <Image
-        :src="`data:${image.ca_mime};base64,${image.bl_imagem}`"
+        :src="`data:${image.ca_mime};base64,${image.an_imagem_base64}`"
         :alt="image.an_nome"
         :class="{ 'block w-full rounded border border-surface-200': compact }"
         :imageClass="compact ? 'h-20 w-full object-contain' : 'h-24 w-full object-cover'"

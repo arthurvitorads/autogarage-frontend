@@ -59,7 +59,7 @@ export interface IServiceOrderEvidenceInput {
   an_nome: string
   an_descr: string
   ca_mime: string
-  bl_imagem: string
+  an_imagem_base64: string
 }
 
 export interface IServiceOrderEvidence extends IServiceOrderEvidenceInput {
