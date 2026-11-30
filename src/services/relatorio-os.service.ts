@@ -23,7 +23,7 @@ export function getParametrosRelatorioOs() {
   )
 }
 
-export async function getRelatorioOs(filtros: Record<string, string>) {
+export async function getRelatorioOs(filtros: Record<string, string | string[]>) {
   const limite = 100
   const consultar = (pagina: number) =>
     apiPage<ILinhaRelatorioOs>('/relatorios/ordensServico/view', pagina, limite, '', filtros)

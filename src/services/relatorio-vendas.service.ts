@@ -24,7 +24,7 @@ export function getClientesRelatorioVenda() {
   return apiRequest<{ cn_pessoa: string; an_cliente: string }[]>('/relatorios/vendas/param')
 }
 
-export async function getRelatorioVenda(filtros: Record<string, string | boolean>) {
+export async function getRelatorioVenda(filtros: Record<string, string | string[] | boolean[]>) {
   const limit = 100
   const consultar = (page: number) =>
     apiRequest<ILinhaRelatorioVenda[], IPageResponse<ILinhaRelatorioVenda>>(
@@ -40,7 +40,7 @@ export async function getRelatorioVenda(filtros: Record<string, string | boolean
   return vendas
 }
 
-export async function getRankingVenda(filtros: Record<string, string>) {
+export async function getRankingVenda(filtros: Record<string, string | string[]>) {
   const { dados } = await apiRequest<ILinhaRankingVenda[]>(
     '/relatorios/itensVendidos/view',
     filtros,

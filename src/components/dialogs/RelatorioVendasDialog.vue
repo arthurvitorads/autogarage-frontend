@@ -5,7 +5,7 @@ import Checkbox from 'primevue/checkbox'
 import DatePicker from 'primevue/datepicker'
 import Dialog from 'primevue/dialog'
 import FloatLabel from 'primevue/floatlabel'
-import Select from 'primevue/select'
+import MultiSelect from 'primevue/multiselect'
 import type { IAdmVenda } from '@/interface/tables'
 import { currentMonthDates, dateInterval } from '@/services/date-range.service'
 import { statusVenda } from '@/services/faturamento.service'
@@ -24,11 +24,11 @@ const emit = defineEmits<{ 'update:visible': [visible: boolean] }>()
 const utilStore = useUtilStore()
 const { showError, showWarn } = useAppToast()
 const periodo = ref<(Date | null)[] | null>(currentMonthDates())
-const status = ref<IAdmVenda['ca_status'] | null>(null)
-const cliente = ref<string | null>(null)
-const vinculo = ref<'com' | 'sem' | null>(null)
+const status = ref<(IAdmVenda['ca_status'])[]>([])
+const cliente = ref<(string)[]>([])
+const vinculo = ref<('com' | 'sem')[]>([])
 const mostrarTotais = ref(false)
-const tipoItem = ref<'PROD' | 'SERV' | null>(null)
+const tipoItem = ref<('PROD' | 'SERV')[]>([])
 const clientes = ref<Awaited<ReturnType<typeof getClientesRelatorioVenda>>['dados']>([])
 const carregando = ref(false)
 const imprimindo = ref(false)
@@ -50,11 +50,11 @@ watch(
   async (visible, _, onCleanup) => {
     if (!visible) return
     periodo.value = currentMonthDates()
-    status.value = null
-    cliente.value = null
-    vinculo.value = null
+    status.value = []
+    cliente.value = []
+    vinculo.value = []
     mostrarTotais.value = false
-    tipoItem.value = null
+    tipoItem.value = []
     carregando.value = false
     if (ranking.value) return
     let ativo = true
@@ -81,7 +81,9 @@ async function imprimir() {
     showWarn('Selecione a data inicial e a data final.')
     return
   }
-  const temFiltro = ranking.value ? tipoItem.value : status.value || cliente.value || vinculo.value
+  const temFiltro = ranking.value
+    ? tipoItem.value.length === 1
+    : status.value.length || cliente.value.length || vinculo.value.length === 1
   if (!intervalo && !temFiltro) {
     showWarn('Informe pelo menos um filtro.')
     return
@@ -97,7 +99,7 @@ async function imprimir() {
     if (ranking.value) {
       const itens = await getRankingVenda({
         ...intervalo,
-        ...(tipoItem.value ? { ca_tipo: tipoItem.value } : {}),
+        ...(tipoItem.value.length ? { ca_tipo: tipoItem.value } : {}),
       })
       await imprimirRelatorio(
         titulo.value,
@@ -117,16 +119,16 @@ async function imprimir() {
         ]),
         [
           ['Período de faturamento', filtroPeriodo],
-          ['Tipo', tipos.find(({ value }) => value === tipoItem.value)?.label ?? ''],
+          ['Tipo', tipos.filter(({ value }) => tipoItem.value.some((item) => item === value)).map(({ label }) => label).join(', ')],
         ],
         usuario,
       )
     } else {
       const vendas = await getRelatorioVenda({
         ...intervalo,
-        ...(status.value ? { ca_status: status.value } : {}),
-        ...(cliente.value ? { cn_pessoa: cliente.value } : {}),
-        ...(vinculo.value ? { bo_com_ordem: vinculo.value === 'com' } : {}),
+        ...(status.value.length ? { ca_status: status.value } : {}),
+        ...(cliente.value.length ? { cn_pessoa: cliente.value } : {}),
+        ...(vinculo.value.length ? { bo_com_ordem: vinculo.value.map((valor) => valor === 'com') } : {}),
       })
       await imprimirRelatorio(
         titulo.value,
@@ -152,12 +154,12 @@ async function imprimir() {
         ]),
         [
           ['Período de inclusão', filtroPeriodo],
-          ['Status', statusVenda.find(({ value }) => value === status.value)?.label ?? ''],
+          ['Status', statusVenda.filter(({ value }) => status.value.some((item) => item === value)).map(({ label }) => label).join(', ')],
           [
             'Cliente',
-            clientes.value.find(({ cn_pessoa }) => cn_pessoa === cliente.value)?.an_cliente ?? '',
+            clientes.value.filter(({ cn_pessoa }) => cliente.value.includes(cn_pessoa)).map(({ an_cliente }) => an_cliente).join(', '),
           ],
-          ['Vínculo', vinculos.find(({ value }) => value === vinculo.value)?.label ?? ''],
+          ['Vínculo', vinculos.filter(({ value }) => vinculo.value.some((item) => item === value)).map(({ label }) => label).join(', ')],
         ],
         usuario,
         incluirTotais
@@ -207,9 +209,10 @@ async function imprimir() {
         }}</label>
       </FloatLabel>
       <FloatLabel v-if="ranking" variant="on">
-        <Select
+        <MultiSelect
           inputId="relatorio-venda-tipo"
           v-model="tipoItem"
+          :maxSelectedLabels="2"
           :options="tipos"
           optionLabel="label"
           optionValue="value"
@@ -220,9 +223,10 @@ async function imprimir() {
       </FloatLabel>
       <template v-else>
         <FloatLabel variant="on">
-          <Select
+          <MultiSelect
             inputId="relatorio-venda-status"
             v-model="status"
+            :maxSelectedLabels="2"
             :options="[...statusVenda]"
             optionLabel="label"
             optionValue="value"
@@ -232,9 +236,10 @@ async function imprimir() {
           <label for="relatorio-venda-status">Status</label>
         </FloatLabel>
         <FloatLabel variant="on">
-          <Select
+          <MultiSelect
             inputId="relatorio-venda-cliente"
             v-model="cliente"
+            :maxSelectedLabels="2"
             :options="clientes"
             optionLabel="an_cliente"
             optionValue="cn_pessoa"
@@ -246,9 +251,10 @@ async function imprimir() {
           <label for="relatorio-venda-cliente">Cliente</label>
         </FloatLabel>
         <FloatLabel variant="on">
-          <Select
+          <MultiSelect
             inputId="relatorio-venda-vinculo"
             v-model="vinculo"
+            :maxSelectedLabels="2"
             :options="vinculos"
             optionLabel="label"
             optionValue="value"

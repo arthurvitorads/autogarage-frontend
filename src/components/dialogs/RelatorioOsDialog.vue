@@ -4,7 +4,7 @@ import Button from 'primevue/button'
 import DatePicker from 'primevue/datepicker'
 import Dialog from 'primevue/dialog'
 import FloatLabel from 'primevue/floatlabel'
-import Select from 'primevue/select'
+import MultiSelect from 'primevue/multiselect'
 import type { IDialogProps } from '@/interface/dialog'
 import { currentMonthDates, dateInterval } from '@/services/date-range.service'
 import { getParametrosRelatorioOs, getRelatorioOs } from '@/services/relatorio-os.service'
@@ -19,26 +19,26 @@ const utilStore = useUtilStore()
 const { showError, showWarn } = useAppToast()
 const parametros = ref<Awaited<ReturnType<typeof getParametrosRelatorioOs>>['dados']>()
 const periodo = ref<(Date | null)[] | null>(currentMonthDates())
-const status = ref<string | null>(null)
-const cliente = ref<string | null>(null)
-const marca = ref<string | null>(null)
-const modelo = ref<string | null>(null)
+const status = ref<string[]>([])
+const cliente = ref<string[]>([])
+const marca = ref<string[]>([])
+const modelo = ref<string[]>([])
 const carregando = ref(false)
 const imprimindo = ref(false)
 const marcas = computed(() => parametros.value?.marcas.map((registro) => registro.an_marca) ?? [])
 const modelos = computed(() => {
   const opcoes =
     parametros.value?.marcas.filter(
-      (registro) => !marca.value || registro.an_marca === marca.value,
+      (registro) => !marca.value.length || marca.value.includes(registro.an_marca),
     ) ?? []
   return [
     ...new Set(opcoes.flatMap((registro) => registro.modelos.map((item) => item.an_descr))),
   ].sort((a, b) => a.localeCompare(b, 'pt-BR'))
 })
 
-function alterarMarca(valor: string | null) {
+function alterarMarca(valor: string[]) {
   marca.value = valor
-  if (modelo.value && !modelos.value.includes(modelo.value)) modelo.value = null
+  modelo.value = modelo.value.filter((item) => modelos.value.includes(item))
 }
 
 watch(
@@ -72,10 +72,10 @@ async function imprimir() {
 
   const filtros = {
     ...intervalo,
-    ...(status.value ? { status: status.value } : {}),
-    ...(cliente.value ? { cn_pessoa: cliente.value } : {}),
-    ...(marca.value ? { an_marca: marca.value } : {}),
-    ...(modelo.value ? { an_modelo: modelo.value } : {}),
+    ...(status.value.length ? { status: status.value } : {}),
+    ...(cliente.value.length ? { cn_pessoa: cliente.value } : {}),
+    ...(marca.value.length ? { an_marca: marca.value } : {}),
+    ...(modelo.value.length ? { an_modelo: modelo.value } : {}),
   }
   if (!Object.keys(filtros).length) {
     showWarn('Informe pelo menos um filtro.')
@@ -87,13 +87,13 @@ async function imprimir() {
       'Período',
       intervalo ? datas.map((data) => data?.toLocaleDateString('pt-BR')).join(' a ') : '',
     ],
-    ['Status', statusOrdens.find((item) => item.value === status.value)?.label ?? ''],
+    ['Status', statusOrdens.filter((item) => status.value.includes(item.value)).map((item) => item.label).join(', ')],
     [
       'Cliente',
-      parametros.value?.clientes.find((item) => item.cn_pessoa === cliente.value)?.an_cliente ?? '',
+      parametros.value?.clientes.filter((item) => cliente.value.includes(item.cn_pessoa)).map((item) => item.an_cliente).join(', ') ?? '',
     ],
-    ['Marca', marca.value ?? ''],
-    ['Modelo', modelo.value ?? ''],
+    ['Marca', marca.value.join(', ')],
+    ['Modelo', modelo.value.join(', ')],
   ] as const
   const usuario = utilStore.user?.an_nome || utilStore.user?.an_email || 'Usuário não identificado'
   imprimindo.value = true
@@ -139,20 +139,21 @@ async function imprimir() {
         <label for="relatorio-os-periodo">Período</label>
       </FloatLabel>
       <FloatLabel variant="on">
-        <Select
+        <MultiSelect
           inputId="relatorio-os-status"
           v-model="status"
           :options="statusOrdens"
           optionLabel="label"
           optionValue="value"
           filter
+          :maxSelectedLabels="2"
           showClear
           fluid
         />
         <label for="relatorio-os-status">Status</label>
       </FloatLabel>
       <FloatLabel variant="on" class="sm:col-span-2">
-        <Select
+        <MultiSelect
           inputId="relatorio-os-cliente"
           v-model="cliente"
           :options="parametros?.clientes ?? []"
@@ -160,18 +161,20 @@ async function imprimir() {
           optionValue="cn_pessoa"
           :loading="carregando"
           filter
+          :maxSelectedLabels="2"
           showClear
           fluid
         />
         <label for="relatorio-os-cliente">Cliente</label>
       </FloatLabel>
       <FloatLabel variant="on">
-        <Select
+        <MultiSelect
           inputId="relatorio-os-marca"
           :modelValue="marca"
           :options="marcas"
           :loading="carregando"
           filter
+          :maxSelectedLabels="2"
           showClear
           fluid
           @update:modelValue="alterarMarca"
@@ -179,12 +182,13 @@ async function imprimir() {
         <label for="relatorio-os-marca">Marca</label>
       </FloatLabel>
       <FloatLabel variant="on">
-        <Select
+        <MultiSelect
           inputId="relatorio-os-modelo"
           v-model="modelo"
           :options="modelos"
           :loading="carregando"
           filter
+          :maxSelectedLabels="2"
           showClear
           fluid
         />
