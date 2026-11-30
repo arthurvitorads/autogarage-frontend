@@ -8,6 +8,4 @@ export interface IManutCategoriaProduto extends IFormCategoriaProduto {
 
 export interface ICadCategoriaProduto extends IFormCategoriaProduto {
   cn_categ_prod: number
-  dt_inc: string
-  dt_alt: string
 }

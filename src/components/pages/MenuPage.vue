@@ -64,9 +64,9 @@ const modules = [
     label: 'Cadastros',
     icon: 'folder',
     items: [
-      { key: 'cadastros:pessoa', label: 'Pessoas', icon: 'users', route: '/pessoa' },
-      { key: 'cadastros:produto', label: 'Produtos', icon: 'box', route: '/produto' },
-      { key: 'cadastros:servico', label: 'Serviços', icon: 'wrench', route: '/servico' },
+      { key: 'cadastros:pessoa', label: 'Pessoas', icon: 'users', route: '/cadastros/pessoa' },
+      { key: 'cadastros:produto', label: 'Produtos', icon: 'box', route: '/cadastros/produto' },
+      { key: 'cadastros:servico', label: 'Serviços', icon: 'wrench', route: '/cadastros/servico' },
       {
         key: 'cadastros:auxiliares',
         label: 'Auxiliares',
@@ -189,8 +189,8 @@ const modules = [
     label: 'Administração',
     icon: 'database',
     items: [
-      { key: 'admin:usuario', label: 'Usuário', icon: 'user-plus', route: '/usuario' },
-      { key: 'admin:perfil', label: 'Perfil', icon: 'book', route: '/perfil' },
+      { key: 'admin:usuario', label: 'Usuário', icon: 'user-plus', route: '/administracao/usuario' },
+      { key: 'admin:perfil', label: 'Perfil', icon: 'book', route: '/administracao/perfil' },
     ],
   },
 ] satisfies {

@@ -20,7 +20,7 @@ import { useAppToast } from '@/services/toast.service'
 import { useOrdemServicoStore } from '@/stores/ordem-servico.store'
 import { useUtilStore } from '@/stores/util.store'
 
-const props = defineProps<{ visible: boolean; order: IAdmOrdemServico | null }>()
+const props = defineProps<{ visible: boolean; order: Pick<IAdmOrdemServico, 'cn_ordem'> | null }>()
 const emit = defineEmits<{ 'update:visible': [visible: boolean]; saved: [] }>()
 const store = useOrdemServicoStore()
 const { ordens } = storeToRefs(store)
@@ -32,10 +32,8 @@ const itemRemovendo = ref<TItemOrdemServico['cn_item'] | null>(null)
 const itemVisible = ref(false)
 const itemSelecionado = ref<TItemOrdemServico | null>(null)
 const tipo = ref<TServiceOrderItemType>('PRODUTO')
-const order = computed(
-  () =>
-    ordens.value.find((item) => String(item.cn_ordem) === String(props.order?.cn_ordem)) ??
-    props.order,
+const order = computed(() =>
+  ordens.value.find((item) => String(item.cn_ordem) === String(props.order?.cn_ordem)),
 )
 const podeEditar = computed(
   () => !!order.value && !ordemEncerrada(order.value) && canWrite('ORDEM_SERVICO'),

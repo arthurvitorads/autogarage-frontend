@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { IAdmVenda } from '@/interface/tables'
+import type { IAdmVenda, TLinhaVenda } from '@/interface/tables'
 import { ref, watch, useTemplateRef } from 'vue'
 import { useRoute } from 'vue-router'
 import Button from 'primevue/button'
@@ -12,7 +12,13 @@ import GridPage from '@/components/pages/GridPage.vue'
 import ManutVendaDialog from '@/components/dialogs/ManutVendaDialog.vue'
 import { useConfirmacao } from '@/composables/useConfirmacao'
 import { usePageLoad } from '@/composables/usePageLoad'
-import { getSalesPage, getSale, movimentarVenda, statusVenda } from '@/services/faturamento.service'
+import {
+  getSalesPage,
+  getSale,
+  cancelarVenda,
+  estornarVenda,
+  statusVenda,
+} from '@/services/faturamento.service'
 import { useAppToast } from '@/services/toast.service'
 import { formatCurrencyOrdem } from '@/services/ordem-servico.service'
 import { formatDateTime } from '@/services/util.service'
@@ -27,8 +33,10 @@ const status = ref<IAdmVenda['ca_status'] | null>(statusInicial)
 const statusAplicado = ref<IAdmVenda['ca_status'] | null>(statusInicial)
 const { inicio, fim } = route.query
 const dates = ref<(Date | null)[]>(
-  typeof inicio === 'string' && typeof fim === 'string' &&
-    Number.isFinite(Date.parse(inicio)) && Number.isFinite(Date.parse(fim)) &&
+  typeof inicio === 'string' &&
+    typeof fim === 'string' &&
+    Number.isFinite(Date.parse(inicio)) &&
+    Number.isFinite(Date.parse(fim)) &&
     Date.parse(inicio) <= Date.parse(fim)
     ? [new Date(inicio), new Date(fim)]
     : currentMonthDates(),
@@ -65,17 +73,25 @@ function pesquisar() {
   return grid.value?.loadGrid(filter.value.trim())
 }
 
-async function carregarVendaVinculada() {
-  if (typeof route.query.venda !== 'string') return
+let carregandoVenda = false
+
+async function carregarVenda(codigo: string, consulta = false) {
+  if (carregandoVenda) return
+  carregandoVenda = true
   setLoading(true)
   try {
-    const { dados } = await getSale(route.query.venda)
-    abrirVenda(dados)
+    const { dados } = await getSale(codigo)
+    abrirVenda(dados, consulta)
   } catch (error) {
     showError(normalizeError(error))
   } finally {
+    carregandoVenda = false
     setLoading(false)
   }
+}
+
+function carregarVendaVinculada() {
+  if (typeof route.query.venda === 'string') return carregarVenda(route.query.venda)
 }
 
 watch(() => route.query.venda, carregarVendaVinculada)
@@ -84,28 +100,26 @@ usePageLoad(async () => {
   await carregarVendaVinculada()
 })
 
-function acaoVisivel(acao: string, venda: IAdmVenda) {
+function acaoVisivel(acao: string, venda: TLinhaVenda) {
   if (acao === 'details') return venda.ca_status !== 'ABERTA' || !canWrite('FATURAMENTO')
   if (!canWrite('FATURAMENTO')) return false
   if (venda.ca_status === 'ABERTA') return acao === 'bill' || acao === 'cancel'
   return venda.ca_status === 'FATURADA' && acao === 'reverse'
 }
 
-async function acaoGrid({ action, data }: { action: string; data: IAdmVenda }) {
+async function acaoGrid({ action, data }: { action: string; data: TLinhaVenda }) {
   if (action === 'details' || action === 'bill') {
-    abrirVenda(data, action === 'details')
+    await carregarVenda(data.cn_venda, action === 'details')
     return
   }
   if ((action !== 'cancel' && action !== 'reverse') || !(await confirmar())) return
   setLoading(true)
   try {
-    const { dados } = await movimentarVenda(
-      data.cn_venda,
-      action === 'cancel' ? 'cancelar' : 'estornar',
-    )
+    const resultado =
+      action === 'cancel' ? await cancelarVenda(data.cn_venda) : await estornarVenda(data.cn_venda)
     await grid.value?.loadGrid()
     showSuccess('Processo realizado com sucesso.')
-    if (action === 'reverse') abrirVenda(dados)
+    if (resultado.dados) abrirVenda(resultado.dados)
   } catch (error) {
     showError(normalizeError(error))
   } finally {
@@ -119,6 +133,7 @@ async function acaoGrid({ action, data }: { action: string; data: IAdmVenda }) {
     <div class="flex min-h-0 min-w-0 flex-1 flex-col rounded-xl border border-surface-200">
       <div class="m-5 flex flex-wrap items-center justify-between gap-3">
         <div class="flex w-full max-w-5xl flex-wrap items-end gap-2">
+          <FiltroData v-model="dates" :disabled="grid?.loading" />
           <Select
             v-model="status"
             :options="[...statusVenda]"
@@ -129,7 +144,6 @@ async function acaoGrid({ action, data }: { action: string; data: IAdmVenda }) {
             placeholder="Status"
             showClear
           />
-          <FiltroData v-model="dates" :disabled="grid?.loading" />
           <InputText
             v-model="filter"
             class="w-[32rem] max-w-full"
@@ -157,7 +171,7 @@ async function acaoGrid({ action, data }: { action: string; data: IAdmVenda }) {
           :row-class="() => 'cursor-pointer hover:bg-surface-100!'"
           table-min-width="53rem"
           @action="acaoGrid"
-          @row-click="abrirVenda($event.data)"
+          @row-click="carregarVenda($event.data.cn_venda)"
         >
           <template #cell-ca_status="{ data }">
             <Tag

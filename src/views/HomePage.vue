@@ -29,11 +29,13 @@ const filtrosGrafico = [
   { label: 'Produtos', value: 'produtos' },
   { label: 'Serviços', value: 'servicos' },
 ]
-const meses = computed(() => (resumoVendas.value?.meses ?? []).map((mes) => ({
-  chave: mes.mes,
-  rotulo: mes.mes.slice(5) + '/' + mes.mes.slice(2, 4),
-  valor: mes[filtroGrafico.value],
-})))
+const meses = computed(() =>
+  (resumoVendas.value?.meses ?? []).map((mes) => ({
+    chave: mes.mes,
+    rotulo: mes.mes.slice(5) + '/' + mes.mes.slice(2, 4),
+    valor: mes[filtroGrafico.value],
+  })),
+)
 const maiorValor = computed(() => Math.max(1, ...meses.value.map(({ valor }) => valor)))
 const vendas = [
   { status: 'ABERTA', titulo: 'Vendas abertas', icone: 'pi-shopping-cart', cor: 'blue' },
@@ -83,10 +85,12 @@ async function loadIndicators() {
   if (!range || !loading.value) return
   const [ordens, vendas] = await Promise.allSettled([
     showIndicators.value
-      ? Promise.all(indicadores.map(async ({ status }) => {
-          const { pagination } = await getOrdersPage(1, 1, '', { ...range, status })
-          return pagination.total
-        }))
+      ? Promise.all(
+          indicadores.map(async ({ status }) => {
+            const { pagination } = await getOrdersPage(1, 1, '', { ...range, status })
+            return pagination.total
+          }),
+        )
       : Promise.resolve([]),
     showSales.value ? getResumoVendas(range) : Promise.resolve(undefined),
   ])
@@ -109,7 +113,6 @@ const atalhos = [
     icone: 'pi-shopping-cart',
     rota: 'faturamento-vendas',
   },
-
 ]
 const visibleShortcuts = computed(() =>
   atalhos.filter((shortcut) => {
@@ -129,9 +132,17 @@ function abrirRelatorioVenda(tipo: 'vendas' | 'ranking') {
 }
 
 const relatorios = [
-  { label: 'Relatório de O.S', icon: 'pi pi-file', command: () => (relatorioOsVisible.value = true) },
+  {
+    label: 'Relatório de O.S',
+    icon: 'pi pi-file',
+    command: () => (relatorioOsVisible.value = true),
+  },
   { label: 'Relatório de Venda', icon: 'pi pi-file', command: () => abrirRelatorioVenda('vendas') },
-  { label: 'Ranking de itens vendidos', icon: 'pi pi-chart-bar', command: () => abrirRelatorioVenda('ranking') },
+  {
+    label: 'Ranking de itens vendidos',
+    icon: 'pi pi-chart-bar',
+    command: () => abrirRelatorioVenda('ranking'),
+  },
 ]
 
 watch([selectedDates, showIndicators, showSales], loadIndicators)
@@ -174,7 +185,10 @@ usePageLoad(loadIndicators)
             <RouterLink
               v-for="venda in vendas"
               :key="venda.status"
-              :to="{ name: 'faturamento-vendas', query: { ...selectedDates, status: venda.status } }"
+              :to="{
+                name: 'faturamento-vendas',
+                query: { ...selectedDates, status: venda.status },
+              }"
               class="indicator"
               :class="venda.cor"
             >
@@ -185,7 +199,11 @@ usePageLoad(loadIndicators)
                 </span>
               </div>
               <strong class="indicator-value">
-                {{ selectedDates && !loading ? (resumoVendas?.contagens[venda.status] ?? (resumoVendas ? 0 : null)) : null }}
+                {{
+                  selectedDates && !loading
+                    ? (resumoVendas?.contagens[venda.status] ?? (resumoVendas ? 0 : null))
+                    : null
+                }}
               </strong>
             </RouterLink>
           </div>
@@ -219,11 +237,21 @@ usePageLoad(loadIndicators)
               <span>Relatórios</span>
               <i class="pi pi-angle-down shortcut-arrow" aria-hidden="true"></i>
             </button>
-            <Menu v-if="showReports" id="home-report-menu" ref="reportMenu" :model="relatorios" popup />
+            <Menu
+              v-if="showReports"
+              id="home-report-menu"
+              ref="reportMenu"
+              :model="relatorios"
+              popup
+            />
           </nav>
         </fieldset>
       </div>
-      <section v-if="showSales" class="shortcuts-container sales-chart" aria-labelledby="faturamento-titulo">
+      <section
+        v-if="showSales"
+        class="shortcuts-container sales-chart"
+        aria-labelledby="faturamento-titulo"
+      >
         <div class="section-heading">
           <div>
             <h2 id="faturamento-titulo">Faturamento mensal</h2>
@@ -243,7 +271,11 @@ usePageLoad(loadIndicators)
           <ul class="chart" aria-label="Valor por mês">
             <li v-for="mes in meses" :key="mes.chave">
               <div class="bar-space" :class="{ 'empty-month': !mes.valor }">
-                <div v-if="mes.valor" class="bar" :style="{ height: (100 * mes.valor / maiorValor) + '%' }">
+                <div
+                  v-if="mes.valor"
+                  class="bar"
+                  :style="{ height: (100 * mes.valor) / maiorValor + '%' }"
+                >
                   <span>{{ formatCurrencyOrdem(mes.valor) }}</span>
                 </div>
               </div>
@@ -254,7 +286,12 @@ usePageLoad(loadIndicators)
         <p v-else-if="loading">Carregando faturamento…</p>
       </section>
     </div>
-    <p v-if="!canRead('GERAL') || (!showIndicators && !showSales && !visibleShortcuts.length && !showReports)">
+    <p
+      v-if="
+        !canRead('GERAL') ||
+        (!showIndicators && !showSales && !visibleShortcuts.length && !showReports)
+      "
+    >
       Selecione um módulo disponível no menu ou solicite acesso à Administração.
     </p>
     <template v-if="showReports && canRead('GERAL')">

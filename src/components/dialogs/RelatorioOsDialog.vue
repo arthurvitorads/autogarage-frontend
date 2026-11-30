@@ -85,8 +85,7 @@ async function imprimir() {
     ['Status', statusOrdens.find((item) => item.value === status.value)?.label ?? ''],
     [
       'Cliente',
-      parametros.value?.clientes.find((item) => item.cn_pessoa === cliente.value)?.an_cliente ??
-        '',
+      parametros.value?.clientes.find((item) => item.cn_pessoa === cliente.value)?.an_cliente ?? '',
     ],
     ['Marca', marca.value ?? ''],
     ['Modelo', modelo.value ?? ''],

@@ -37,25 +37,32 @@ export function podeImprimirOrdem(ordem: IAdmOrdemServico) {
   )
 }
 
-export async function imprimirOrdem(ordem: IAdmOrdemServico, usuario: string, classificacao?: string) {
+export async function imprimirOrdem(
+  ordem: IAdmOrdemServico,
+  usuario: string,
+  classificacao?: string,
+) {
   if (!podeImprimirOrdem(ordem)) return
-  return imprimir({
-    titulo: 'Ordem de serviço #' + String(ordem.nm_numero).padStart(6, '0'),
-    dados: [
-      ['Cliente', ordem.an_cliente],
-      ['Status', getStatusOrdem(ordem.ca_status).label],
-      ['Entrada', formatDateTime(ordem.dt_entrada)],
-      ['Previsão de entrega', ordem.dt_previsao ? formatDateTime(ordem.dt_previsao) : ''],
-      ['Placa', mascararPlaca(ordem.an_placa)],
-      ['Veículo', [ordem.an_marca, ordem.an_modelo, ordem.nm_ano].filter(Boolean).join(' ')],
-      ['Classificação', classificacao],
-      ['Responsáveis', ordem.an_responsavel],
-    ],
-    itens: ordem.itens,
-    total: calcularTotalOrdem(ordem.itens),
-    observacao: ordem.an_solicitacao,
-    labelObservacao: 'Solicitação do cliente',
-  }, usuario)
+  return imprimir(
+    {
+      titulo: 'Ordem de serviço #' + String(ordem.nm_numero).padStart(6, '0'),
+      dados: [
+        ['Cliente', ordem.an_cliente],
+        ['Status', getStatusOrdem(ordem.ca_status).label],
+        ['Entrada', formatDateTime(ordem.dt_entrada)],
+        ['Previsão de entrega', ordem.dt_previsao ? formatDateTime(ordem.dt_previsao) : ''],
+        ['Placa', mascararPlaca(ordem.an_placa)],
+        ['Veículo', [ordem.an_marca, ordem.an_modelo, ordem.nm_ano].filter(Boolean).join(' ')],
+        ['Classificação', classificacao],
+        ['Responsáveis', ordem.an_responsavel],
+      ],
+      itens: ordem.itens,
+      total: calcularTotalOrdem(ordem.itens),
+      observacao: ordem.an_solicitacao,
+      labelObservacao: 'Solicitação do cliente',
+    },
+    usuario,
+  )
 }
 
 export async function imprimirVenda(venda: IAdmVenda, usuario: string) {
@@ -63,28 +70,31 @@ export async function imprimirVenda(venda: IAdmVenda, usuario: string) {
     venda.ca_documento.replace(/\D/g, '').length === 11
       ? maskCpf(venda.ca_documento)
       : maskCnpj(venda.ca_documento)
-  return imprimir({
-    titulo: 'Venda #' + venda.cn_venda,
-    dados: [
-      ['Cliente', venda.an_cliente],
-      ['Documento', documento],
-      ['Telefone', maskTelefone(venda.an_telefone)],
-      ['O.S.', venda.nm_ordem ? String(venda.nm_ordem).padStart(6, '0') : ''],
-      ['Status', statusVenda.find(({ value }) => value === venda.ca_status)?.label],
-      ['Inclusão', formatDateTime(venda.dt_inc)],
-      ['Faturamento', venda.dt_faturamento ? formatDateTime(venda.dt_faturamento) : ''],
-    ],
-    itens: venda.itens,
-    ajustes: [
-      ['Desconto em produtos', -venda.vl_desconto_prod],
-      ['Acréscimo em produtos', venda.vl_acrescimo_prod],
-      ['Desconto em serviços', -venda.vl_desconto_serv],
-      ['Acréscimo em serviços', venda.vl_acrescimo_serv],
-    ],
-    total: venda.vl_total,
-    observacao: venda.an_obs,
-    labelObservacao: 'Observação',
-  }, usuario)
+  return imprimir(
+    {
+      titulo: 'Venda #' + venda.cn_venda,
+      dados: [
+        ['Cliente', venda.an_cliente],
+        ['Documento', documento],
+        ['Telefone', maskTelefone(venda.an_telefone)],
+        ['O.S.', venda.nm_ordem ? String(venda.nm_ordem).padStart(6, '0') : ''],
+        ['Status', statusVenda.find(({ value }) => value === venda.ca_status)?.label],
+        ['Inclusão', formatDateTime(venda.dt_inc)],
+        ['Faturamento', venda.dt_faturamento ? formatDateTime(venda.dt_faturamento) : ''],
+      ],
+      itens: venda.itens,
+      ajustes: [
+        ['Desconto em produtos', -venda.vl_desconto_prod],
+        ['Acréscimo em produtos', venda.vl_acrescimo_prod],
+        ['Desconto em serviços', -venda.vl_desconto_serv],
+        ['Acréscimo em serviços', venda.vl_acrescimo_serv],
+      ],
+      total: venda.vl_total,
+      observacao: venda.an_obs,
+      labelObservacao: 'Observação',
+    },
+    usuario,
+  )
 }
 
 function criarPaginaImpressao(titulo: string) {
@@ -129,8 +139,11 @@ function adicionarCabecalho(pai: HTMLElement, titulo: string, usuario: string) {
   linhaTitulo.className = 'titulo'
   const texto = adicionar(linhaTitulo, 'div')
   adicionar(texto, 'h1', titulo)
-  adicionar(texto, 'p', 'Usuário: ' + usuario + ' · ' + formatarDataRelatorio(new Date()))
-    .className = 'subtitulo'
+  adicionar(
+    texto,
+    'p',
+    'Usuário: ' + usuario + ' · ' + formatarDataRelatorio(new Date()),
+  ).className = 'subtitulo'
   const imagem = adicionar(linhaTitulo, 'img')
   imagem.src = new URL(logo, window.location.href).href
   imagem.alt = 'AutoGarage'

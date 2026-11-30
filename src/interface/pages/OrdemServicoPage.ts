@@ -1,7 +1,6 @@
 import type { TItemOrdemServico } from '@/interface/tables'
 import type { IAdmOrdemServico } from '@/interface/tables'
 import type { IDialogProps } from '@/interface/dialog'
-import type { ITipoPessoa } from '@/interface/enum'
 
 export type TServiceOrderStatus = 'ABERTO' | 'EM_ANDAMENTO' | 'FINALIZADO' | 'CANCELADO'
 export type TServiceOrderAction = 'INICIAR' | 'FINALIZAR' | 'CANCELAR' | 'REABRIR'
@@ -10,11 +9,8 @@ export type TServiceOrderCode = string | number
 
 export interface IClienteOrdemServico {
   cn_pessoa: string | number
-  ca_tipo: ITipoPessoa
   an_nome: string | null
   an_razao_social: string | null
-  ca_cpf: string | null
-  ca_cnpj: string | null
 }
 
 export interface IFormClassificacaoOrdemServico {
@@ -127,7 +123,7 @@ export interface IServiceOrderItemDialogProps extends IDialogProps {
 }
 
 export interface IMoveServiceOrderDialogProps extends IDialogProps {
-  order: IAdmOrdemServico | null
+  order: Pick<IAdmOrdemServico, 'cn_ordem'> | null
   action: TServiceOrderAction
 }
 

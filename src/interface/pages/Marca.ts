@@ -8,6 +8,4 @@ export interface IManutMarca extends IFormMarca {
 
 export interface ICadMarca extends IFormMarca {
   cn_marca: number
-  dt_inc: string
-  dt_alt: string
 }

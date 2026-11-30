@@ -1,5 +1,9 @@
 import type { TItemOrdemServico } from '@/interface/tables'
-import type { IClassificacaoOrdemServico, IAdmOrdemServico } from '@/interface/tables'
+import type {
+  IClassificacaoOrdemServico,
+  IAdmOrdemServico,
+  TCardOrdemServico,
+} from '@/interface/tables'
 import { apiPage, apiRequest } from '@/services/api.service'
 import type { TSaleCustomer } from '@/interface/pages/VendaPage'
 import type {
@@ -109,7 +113,7 @@ export function getOrdersPage(
   search: string,
   filters: Record<string, string | string[]> = {},
 ) {
-  return apiPage<IAdmOrdemServico>('/ordensServico/view', page, limit, search, filters)
+  return apiPage<TCardOrdemServico>('/ordensServico/view', page, limit, search, filters)
 }
 
 export function moveOrder(orderId: TServiceOrderCode, action: TServiceOrderAction, reason: string) {

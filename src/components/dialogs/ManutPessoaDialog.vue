@@ -323,12 +323,7 @@ watch(
 )
 
 watch(
-  [
-    () => props.visible,
-    () => formKey.value,
-    campoDocumento,
-    () => formData[campoDocumento.value],
-  ],
+  [() => props.visible, () => formKey.value, campoDocumento, () => formData[campoDocumento.value]],
   async ([visible, , campo, documento], _, onCleanup) => {
     for (const field of ['ca_cpf', 'ca_cnpj'])
       if (formErrors.value[field] === documentoDuplicado) delete formErrors.value[field]

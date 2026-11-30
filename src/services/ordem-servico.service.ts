@@ -132,6 +132,6 @@ export function getStatusOrdem(codigo: string) {
   return statusOrdens.find((item) => item.value === codigo)!
 }
 
-export function ordemEncerrada(ordem: IAdmOrdemServico) {
+export function ordemEncerrada(ordem: Pick<IAdmOrdemServico, 'ca_status'>) {
   return ordem.ca_status === 'FINALIZADO' || ordem.ca_status === 'CANCELADO'
 }

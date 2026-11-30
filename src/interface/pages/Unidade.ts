@@ -9,6 +9,4 @@ export interface IManutUnidade extends IFormUnidade {
 
 export interface ICadUnidade extends IFormUnidade {
   cn_unidade: number
-  dt_inc: string
-  dt_alt: string
 }

@@ -13,18 +13,30 @@ export interface IClassificacaoOrdemServico extends IManutClassificacaoOrdemServ
   cn_classificacao_os: TServiceOrderCode
 }
 
+export type TCardOrdemServico = Pick<
+  IAdmOrdemServico,
+  | 'cn_ordem'
+  | 'nm_numero'
+  | 'cn_classificacao_os'
+  | 'ca_status'
+  | 'an_cliente'
+  | 'an_placa'
+  | 'an_marca'
+  | 'an_modelo'
+  | 'dt_entrada'
+  | 'dt_previsao'
+  | 'cn_venda'
+  | 'bo_pode_reabrir'
+> & { bo_tem_itens: boolean }
+
 export interface IAdmOrdemServico extends IManutOrdemServico {
   an_responsavel: string
   responsaveis: import('@/interface/pages/OrdemServicoPage').IServiceOrderEmployee[]
-  dt_inc: string
-  dt_alt: string
   cn_venda: string | null
   bo_pode_reabrir: boolean
   ca_status: TServiceOrderStatus
   an_motivo_cancelamento: string
   dt_inicio: string | null
-  dt_finalizacao: string | null
-  dt_cancelamento: string | null
   cn_ordem: TServiceOrderCode
   nm_numero: number
   an_cliente: string
@@ -40,12 +52,7 @@ export interface IAdmPerfil {
 }
 
 export interface ICadEndereco extends Omit<IManutEndereco, 'cn_estado'> {
-  cn_endereco: string
   cn_estado: string | null
-  cn_pessoa: string
-  bo_sts_reg: boolean
-  dt_inc: string
-  dt_alt: string
 }
 
 export interface ICadPessoa extends Omit<IManutPessoa, 'endereco'> {
@@ -65,7 +72,6 @@ export interface IAdmServico extends IManutServico {
 
 export interface IAdmUsuario {
   cn_usuario?: string | number
-  ca_id_firebase?: string
   an_email?: string
   an_nome?: string
   an_perfil?: string
@@ -76,16 +82,19 @@ export interface IAdmUsuario {
 }
 
 export interface IItemVenda {
-  cn_item_venda: string
   ca_tipo: 'PROD' | 'SERV'
   cn_produto: number | null
   cn_servico: number | null
   an_descr: string
-  ca_unidade: string
   qt_quantidade: number
   vl_unitario: number
   vl_total: number
 }
+
+export type TLinhaVenda = Pick<
+  IAdmVenda,
+  'cn_venda' | 'nm_ordem' | 'an_cliente' | 'ca_status' | 'vl_total' | 'dt_inc' | 'dt_faturamento'
+>
 
 export interface IAdmVenda {
   cn_venda: string
@@ -113,9 +122,6 @@ export interface IEndEstado {
   cn_estado: string
   an_descr: string
   ca_uf: string
-  ca_pais: string
-  dt_inc: string
-  dt_alt: string
 }
 
 export type TItemOrdemServico = TManutItemOrdemServico & {

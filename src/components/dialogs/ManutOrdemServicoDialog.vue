@@ -96,7 +96,8 @@ async function imprimir() {
     (item) => item.cn_classificacao_os === ordem.cn_classificacao_os,
   )
   try {
-    const usuario = utilStore.user?.an_nome || utilStore.user?.an_email || 'Usuário não identificado'
+    const usuario =
+      utilStore.user?.an_nome || utilStore.user?.an_email || 'Usuário não identificado'
     await imprimirOrdem(ordem, usuario, classificacao?.an_descr)
   } catch (error) {
     showError(normalizeError(error))
@@ -232,11 +233,8 @@ function selectNewPerson(person: ICadPessoa) {
   if (
     !customers.value.some((customer) => String(customer.cn_pessoa) === String(person.cn_pessoa))
   ) {
-    const { cn_pessoa, ca_tipo, an_nome, an_razao_social, ca_cpf, ca_cnpj } = person
-    customers.value = [
-      ...customers.value,
-      { cn_pessoa, ca_tipo, an_nome, an_razao_social, ca_cpf, ca_cnpj },
-    ]
+    const { cn_pessoa, an_nome, an_razao_social } = person
+    customers.value = [...customers.value, { cn_pessoa, an_nome, an_razao_social }]
   }
   formData.cn_pessoa = person.cn_pessoa
 }

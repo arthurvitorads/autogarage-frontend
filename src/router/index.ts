@@ -54,7 +54,7 @@ const router = createRouter({
           },
         },
         {
-          path: 'pessoa',
+          path: 'cadastros/pessoa',
           name: 'pessoa',
           component: PessoaPage,
           meta: {
@@ -63,7 +63,7 @@ const router = createRouter({
           },
         },
         {
-          path: 'produto',
+          path: 'cadastros/produto',
           name: 'produto',
           component: ProdutoPage,
           meta: {
@@ -72,7 +72,7 @@ const router = createRouter({
           },
         },
         {
-          path: 'servico',
+          path: 'cadastros/servico',
           name: 'servico',
           component: ServicoPage,
           meta: {
@@ -99,7 +99,7 @@ const router = createRouter({
           meta: { module: 'FATURAMENTO', title: 'Vendas | AutoGarage' },
         },
         {
-          path: 'usuario',
+          path: 'administracao/usuario',
           name: 'usuario',
           component: UsuarioPage,
           meta: {
@@ -108,7 +108,7 @@ const router = createRouter({
           },
         },
         {
-          path: 'perfil',
+          path: 'administracao/perfil',
           name: 'perfil',
           component: PerfilPage,
           meta: {
@@ -118,6 +118,11 @@ const router = createRouter({
         },
       ],
     },
+    { path: '/pessoa', redirect: { name: 'pessoa' } },
+    { path: '/produto', redirect: { name: 'produto' } },
+    { path: '/servico', redirect: { name: 'servico' } },
+    { path: '/usuario', redirect: { name: 'usuario' } },
+    { path: '/perfil', redirect: { name: 'perfil' } },
     {
       path: '/:pathMatch(.*)*',
       name: 'not-found',

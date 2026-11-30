@@ -20,12 +20,12 @@ import type {
 } from '@/interface/pages/VendaPage'
 import type { IClienteOrdemServico } from '@/interface/pages/OrdemServicoPage'
 import { SaleModel } from '@/models/sale.model'
-import { getCustomers } from '@/services/ordem-api.service'
 import { getCatalogItemOptions } from '@/services/catalogo.service'
 import {
   createSale,
   faturarVenda,
   getSaleCustomer,
+  getSaleCustomers,
   statusVenda,
 } from '@/services/faturamento.service'
 import { calcularTotalItemOrdem, formatCurrencyOrdem } from '@/services/ordem-servico.service'
@@ -47,7 +47,8 @@ const vendaAtual = ref<IAdmVenda | null>(null)
 async function imprimir() {
   if (!vendaAtual.value) return
   try {
-    const usuario = utilStore.user?.an_nome || utilStore.user?.an_email || 'Usuário não identificado'
+    const usuario =
+      utilStore.user?.an_nome || utilStore.user?.an_email || 'Usuário não identificado'
     await imprimirVenda(vendaAtual.value, usuario)
   } catch (error) {
     showError(normalizeError(error))
@@ -68,7 +69,7 @@ const colunasCliente = [
 const codigoProduto = ref('')
 const linhaEditando = ref<ISaleDraftItem | null>(null)
 const catalogo = ref<Awaited<ReturnType<typeof getCatalogItemOptions>>['dados'] | null>(null)
-const clientes = ref<IClienteOrdemServico[]>([])
+const clientes = ref<Awaited<ReturnType<typeof getSaleCustomers>>['dados']>([])
 const cliente = ref<TSaleCustomer | null>(null)
 const carregando = ref(false)
 const gravando = ref(false)
@@ -110,9 +111,11 @@ const clientesFiltrados = computed(() => {
         documento: ca_cpf ? maskCpf(ca_cpf) : maskCnpj(ca_cnpj ?? ''),
       }
     })
-    .filter(({ cn_pessoa, nome, documento }) =>
-      normalizarBusca(nome).includes(busca) ||
-      (digitos && (String(cn_pessoa) === digitos || documento.replace(/\D/g, '').includes(digitos))),
+    .filter(
+      ({ cn_pessoa, nome, documento }) =>
+        normalizarBusca(nome).includes(busca) ||
+        (digitos &&
+          (String(cn_pessoa) === digitos || documento.replace(/\D/g, '').includes(digitos))),
     )
 })
 
@@ -383,7 +386,7 @@ watch(pesquisaClienteVisible, async (visible, _, onCleanup) => {
   carregandoClientes.value = true
   clientes.value = []
   try {
-    const { dados } = await getCustomers()
+    const { dados } = await getSaleCustomers()
     if (atual) clientes.value = dados
   } catch (error) {
     if (atual) showError(normalizeError(error))
@@ -473,7 +476,9 @@ watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, 
         </div>
         <div class="min-w-0">
           <dt class="text-sm text-surface-500">E-mail</dt>
-          <dd class="min-h-5 break-words">{{ cliente?.an_email ?? dadosVendaCliente?.an_email }}</dd>
+          <dd class="min-h-5 break-words">
+            {{ cliente?.an_email ?? dadosVendaCliente?.an_email }}
+          </dd>
         </div>
         <div class="min-w-0 sm:col-span-2">
           <dt class="text-sm text-surface-500">Endereço</dt>
@@ -705,7 +710,11 @@ watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, 
       @row-click="escolherCliente($event.data.cn_pessoa)"
     >
       <template #cell-nome="{ data }">
-        <button type="button" class="cursor-pointer text-left" @click.stop="escolherCliente(data.cn_pessoa)">
+        <button
+          type="button"
+          class="cursor-pointer text-left"
+          @click.stop="escolherCliente(data.cn_pessoa)"
+        >
           {{ data.nome }}
         </button>
       </template>

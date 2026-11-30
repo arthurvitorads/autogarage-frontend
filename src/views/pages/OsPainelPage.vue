@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { IAdmOrdemServico } from '@/interface/tables'
+import type { IAdmOrdemServico, TCardOrdemServico } from '@/interface/tables'
 import { usePesquisa as useSearch } from '@/composables/usePesquisa'
-import { getOrdersPage } from '@/services/ordem-api.service'
+import { getOrder, getOrdersPage } from '@/services/ordem-api.service'
 import { usePageLoad } from '@/composables/usePageLoad'
 import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -49,7 +49,7 @@ if (typeof start === 'string' && typeof end === 'string') {
   if (Number.isFinite(inicio.getTime()) && Number.isFinite(fim.getTime()) && inicio <= fim)
     dates.value = [inicio, fim]
 }
-const filtrosAbertos = ref(false)
+const filtrosAbertos = ref(true)
 const criarFiltros = () => ({
   status: [] as string[],
   classificacao: [] as TServiceOrderCode[],
@@ -108,7 +108,7 @@ const {
   load,
   search,
   changePage,
-} = useSearch<IAdmOrdemServico>(async (page, limit, search) => {
+} = useSearch<TCardOrdemServico>(async (page, limit, search) => {
   setLoading(true)
   try {
     return await getOrdersPage(page, limit, search, orderFilters())
@@ -125,9 +125,9 @@ function pesquisar() {
 
 const manutOrderVisible = ref(false)
 const selectOrder = ref<IAdmOrdemServico | null>(null)
-const movementOrder = ref<IAdmOrdemServico | null>(null)
+const movementOrder = ref<TCardOrdemServico | null>(null)
 const orderMovementVisible = ref(false)
-const ordemItens = ref<IAdmOrdemServico | null>(null)
+const ordemItens = ref<TCardOrdemServico | null>(null)
 const itensVisible = ref(false)
 const ordemVenda = ref<IAdmOrdemServico | null>(null)
 const vendaVisible = ref(false)
@@ -142,7 +142,7 @@ const menuAcoes = ref<InstanceType<typeof Menu> | null>(null)
 const itensMenu = ref<MenuItem[]>([])
 const cards = computed(() => orders.value.map((order) => ({ order, acoes: acoesDaOrdem(order) })))
 
-function acoesDaOrdem(order: IAdmOrdemServico): IAcaoCard[] {
+function acoesDaOrdem(order: TCardOrdemServico): IAcaoCard[] {
   const acoes: IAcaoCard[] = []
   if (canWrite('ORDEM_SERVICO')) {
     if (order.ca_status === 'ABERTO')
@@ -178,7 +178,7 @@ function acoesDaOrdem(order: IAdmOrdemServico): IAcaoCard[] {
     canWrite('FATURAMENTO') &&
     order.ca_status === 'FINALIZADO' &&
     !order.cn_venda &&
-    order.itens.length
+    order.bo_tem_itens
   )
     acoes.push({
       label: 'Registrar venda',
@@ -189,7 +189,7 @@ function acoesDaOrdem(order: IAdmOrdemServico): IAcaoCard[] {
   return acoes
 }
 
-function abrirMenuAcoes(event: MouseEvent, order: IAdmOrdemServico) {
+function abrirMenuAcoes(event: MouseEvent, order: TCardOrdemServico) {
   itensMenu.value = [
     { label: 'Detalhes', icon: 'pi pi-eye', command: () => editOrder(order) },
     { label: 'Itens', icon: 'pi pi-list', command: () => abrirItens(order) },
@@ -202,27 +202,48 @@ function newOrder() {
   manutOrderVisible.value = true
 }
 
-function editOrder(order: IAdmOrdemServico) {
-  selectOrder.value = order
-  manutOrderVisible.value = true
+let carregandoDetalhe = false
+
+async function carregarDetalhe(order: TCardOrdemServico, abrir: (dados: IAdmOrdemServico) => void) {
+  if (carregandoDetalhe) return
+  carregandoDetalhe = true
+  setLoading(true)
+  try {
+    const { dados } = await getOrder(order.cn_ordem)
+    abrir(dados)
+  } catch (error) {
+    showError(normalizeError(error))
+  } finally {
+    carregandoDetalhe = false
+    setLoading(false)
+  }
 }
 
-function cancelarOrdem(order: IAdmOrdemServico) {
+function editOrder(order: TCardOrdemServico) {
+  return carregarDetalhe(order, (dados) => {
+    selectOrder.value = dados
+    manutOrderVisible.value = true
+  })
+}
+
+function cancelarOrdem(order: TCardOrdemServico) {
   movementOrder.value = order
   orderMovementVisible.value = true
 }
 
-function abrirItens(order: IAdmOrdemServico) {
+function abrirItens(order: TCardOrdemServico) {
   ordemItens.value = order
   itensVisible.value = true
 }
 
-function faturarOrdem(order: IAdmOrdemServico) {
-  ordemVenda.value = order
-  vendaVisible.value = true
+function faturarOrdem(order: TCardOrdemServico) {
+  return carregarDetalhe(order, (dados) => {
+    ordemVenda.value = dados
+    vendaVisible.value = true
+  })
 }
 
-async function movimentarOrdem(order: IAdmOrdemServico, acao: TServiceOrderAction) {
+async function movimentarOrdem(order: TCardOrdemServico, acao: TServiceOrderAction) {
   if (movimentando.value || !(await confirmar())) return
   movimentando.value = true
   setLoading(true)

@@ -3,9 +3,7 @@ export interface TGenericData {
 }
 
 export interface IConsultaCep {
-  ca_cep: string
   an_logradouro: string
-  an_complemento: string
   an_bairro: string
   an_cidade: string
   ca_uf: string
@@ -34,7 +32,8 @@ export interface IDomainFieldProps {
   hideWhenEmpty?: boolean
 }
 export interface IConsultaCnpj extends IConsultaCep {
-  ca_cnpj: string
+  ca_cep: string
+  an_complemento: string
   an_razao_social: string
   an_nome_fantasia: string
   an_email: string
