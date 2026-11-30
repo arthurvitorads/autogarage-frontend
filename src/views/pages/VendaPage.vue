@@ -118,7 +118,7 @@ async function acaoGrid({ action, data }: { action: string; data: IAdmVenda }) {
   <div class="grid-page flex h-full min-h-0 min-w-0 flex-col gap-4">
     <div class="flex min-h-0 min-w-0 flex-1 flex-col rounded-xl border border-surface-200">
       <div class="m-5 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex w-full max-w-4xl flex-wrap items-end gap-2">
+        <div class="flex w-full max-w-5xl flex-wrap items-end gap-2">
           <Select
             v-model="status"
             :options="[...statusVenda]"
@@ -132,7 +132,7 @@ async function acaoGrid({ action, data }: { action: string; data: IAdmVenda }) {
           <FiltroData v-model="dates" :disabled="grid?.loading" />
           <InputText
             v-model="filter"
-            class="w-72 max-w-full"
+            class="w-[32rem] max-w-full"
             placeholder="Pesquisar número, cliente ou O.S...."
             aria-label="Pesquisar vendas"
             @keyup.enter="pesquisar"
