@@ -428,7 +428,7 @@ watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, 
     :style="{ width: '92rem', maxWidth: '96vw', height: 'min(58rem, 96dvh)' }"
     @update:visible="emit('update:visible', $event)"
   >
-    <div v-if="numeroOrdem || vendaAtual" class="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+    <div v-if="numeroOrdem || vendaAtual" class="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
       <span v-if="numeroOrdem"><b>O.S.</b> #{{ String(numeroOrdem).padStart(6, '0') }}</span>
       <span v-if="vendaAtual"><b>Venda</b> #{{ vendaAtual.cn_venda }}</span>
       <span v-if="vendaAtual"
@@ -438,6 +438,18 @@ watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, 
       <span v-if="vendaAtual?.dt_faturamento"
         ><b>Dt. faturamento</b> {{ formatDateTime(vendaAtual.dt_faturamento) }}</span
       >
+      <Button
+        v-if="vendaAtual"
+        type="button"
+        label="Imprimir"
+        icon="pi pi-print"
+        aria-label="Imprimir venda"
+        title="Imprimir venda"
+        severity="secondary"
+        outlined
+        class="ml-auto"
+        @click="imprimir"
+      />
     </div>
     <Fieldset>
       <template #legend>
@@ -574,16 +586,6 @@ watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, 
     </div>
     <template #footer>
       <div class="flex w-full flex-wrap items-center justify-end gap-2">
-        <Button
-          v-if="vendaAtual"
-          type="button"
-          label="Imprimir"
-          icon="pi pi-print"
-          severity="secondary"
-          outlined
-          class="mr-auto"
-          @click="imprimir"
-        />
         <Button
           label="Fechar"
           severity="secondary"

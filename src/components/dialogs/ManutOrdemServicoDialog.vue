@@ -568,9 +568,24 @@ watch(
       :validate="validateForm"
       @submit="onSubmit"
     >
-      <p v-if="ordemAtual?.an_motivo_cancelamento" class="text-sm text-red-700">
-        Motivo do cancelamento: {{ ordemAtual.an_motivo_cancelamento }}
-      </p>
+      <div
+        v-if="podeImprimir || ordemAtual?.an_motivo_cancelamento"
+        class="flex flex-wrap items-center gap-2"
+      >
+        <p v-if="ordemAtual?.an_motivo_cancelamento" class="text-sm text-red-700">
+          Motivo do cancelamento: {{ ordemAtual.an_motivo_cancelamento }}
+        </p>
+        <Button
+          v-if="podeImprimir"
+          type="button"
+          label="Imprimir"
+          icon="pi pi-print"
+          severity="secondary"
+          outlined
+          class="ml-auto"
+          @click="imprimir"
+        />
+      </div>
       <Fieldset legend="Dados do cliente">
         <dl
           class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
@@ -989,16 +1004,6 @@ watch(
     </FormPage>
     <template #footer>
       <div class="flex w-full justify-end gap-2 border-t border-surface-200 pt-4">
-        <Button
-          v-if="podeImprimir"
-          type="button"
-          label="Imprimir"
-          icon="pi pi-print"
-          severity="secondary"
-          outlined
-          class="mr-auto"
-          @click="imprimir"
-        />
         <Button
           type="button"
           :label="podeEditar ? 'Cancelar' : 'Fechar'"
