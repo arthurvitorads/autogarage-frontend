@@ -28,6 +28,7 @@ const props = defineProps<{
     pagination: { total: number }
   }>
   items?: TRow[]
+  loading?: boolean
   tableMinWidth?: string
   scrollHeight?: string
   isActionVisible?: (action: string, row: TRow) => boolean
@@ -54,7 +55,8 @@ const rows = shallowRef<TRow[]>([])
 const page = ref(1)
 const limit = ref(props.pageSize ?? 20)
 const total = ref(0)
-const loading = ref(false)
+const fetching = ref(false)
+const loading = computed(() => fetching.value || props.loading)
 const actionMenu = ref<InstanceType<typeof Menu>>()
 const actionMenuId = useId()
 const menuItems = shallowRef<MenuItem[]>([])
@@ -71,7 +73,7 @@ async function loadGrid(query?: string) {
   }
 
   const currentRequest = ++requestId
-  loading.value = true
+  fetching.value = true
 
   try {
     const result = await props.fetchPage(page.value, limit.value, search)
@@ -88,7 +90,7 @@ async function loadGrid(query?: string) {
 
     showError(normalizeError(error))
   } finally {
-    if (currentRequest === requestId) loading.value = false
+    if (currentRequest === requestId) fetching.value = false
   }
 }
 

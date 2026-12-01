@@ -1,12 +1,10 @@
-import type { IClienteOrdemServico } from '@/interface/pages/OrdemServicoPage'
+import type { TClientePesquisa } from '@/interface/pages/OrdemServicoPage'
 import type { IAdmVenda, TLinhaVenda } from '@/interface/tables'
 import { apiPage, apiRequest } from '@/services/api.service'
 import type { IManutVenda, TSaleCustomer } from '@/interface/pages/VendaPage'
 
 export function getSaleCustomers() {
-  return apiRequest<
-    Array<IClienteOrdemServico & { ca_cpf: string | null; ca_cnpj: string | null }>
-  >('/faturamento/clientes/param')
+  return apiRequest<TClientePesquisa[]>('/faturamento/clientes/param')
 }
 
 export function getSaleCustomer(id: string | number, orderId?: string | number) {

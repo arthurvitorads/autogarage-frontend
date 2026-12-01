@@ -8,6 +8,7 @@ import { apiPage, apiRequest } from '@/services/api.service'
 import type { TSaleCustomer } from '@/interface/pages/VendaPage'
 import type {
   IClienteOrdemServico,
+  TClientePesquisa,
   IManutOrdemServico,
   IManutClassificacaoOrdemServico,
   TManutItemOrdemServico,
@@ -30,6 +31,10 @@ export function getClassifications() {
 
 export function getCustomers() {
   return apiRequest<IClienteOrdemServico[]>('/pessoa/param')
+}
+
+export function getOrderCustomers() {
+  return apiRequest<TClientePesquisa[]>('/ordensServico/clientes/param')
 }
 
 export function getOrderCustomer(id: TServiceOrderCode) {

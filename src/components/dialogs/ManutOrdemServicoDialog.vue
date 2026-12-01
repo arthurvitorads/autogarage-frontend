@@ -26,6 +26,7 @@ import Dialog from 'primevue/dialog'
 import FormPage from '@/components/pages/FormPage.vue'
 import config from '@/config/OrdemServicoPageConfig.json'
 import FieldForm from '@/components/field/FieldForm.vue'
+import PesquisaClienteDialog from '@/components/dialogs/PesquisaClienteDialog.vue'
 import ManutPessoaDialog from '@/components/dialogs/ManutPessoaDialog.vue'
 import CadastroVeiculoDialog from '@/components/dialogs/CadastroVeiculoDialog.vue'
 import ClassificacaoOrdemServicoDialog from '@/components/dialogs/ClassificacaoOrdemServicoDialog.vue'
@@ -34,6 +35,7 @@ import {
   anexarEvidencia,
   gravarDescricaoEvidencia,
   getOrderCustomer,
+  getOrderCustomers,
   getOrderEmployees,
   getVehicleCatalog,
   getOrderEvidences,
@@ -43,6 +45,7 @@ import { maskCpf, maskCnpj, maskTelefone } from '@/services/util.service'
 import type { TSaleCustomer } from '@/interface/pages/VendaPage'
 
 import type {
+  IClienteOrdemServico,
   IFormOrdemServico,
   IMarcaVeiculo,
   IManutOrdemServico,
@@ -83,6 +86,7 @@ const formErrors = ref<TGenericData>({})
 const formKey = ref(0)
 const formRef = ref<IFormPageRef | null>(null)
 const personDialogVisible = ref(false)
+const customerSearchVisible = ref(false)
 const classificationDialogVisible = ref(false)
 const marcaVeiculoVisible = ref(false)
 const modeloVeiculoVisible = ref(false)
@@ -112,21 +116,6 @@ const podeEditar = computed(
 )
 const gravandoEvidencia = ref(false)
 const maxYear = new Date().getFullYear() + 1
-const customerOptions = computed(() => {
-  const options = customers.value.map((customer) => ({
-    cn_pessoa: customer.cn_pessoa,
-    an_label: customer.an_nome ?? customer.an_razao_social ?? '',
-  }))
-  const ordem = ordemAtual.value
-  if (
-    ordem &&
-    !options.some((customer) => String(customer.cn_pessoa) === String(ordem.cn_pessoa))
-  ) {
-    options.push({ cn_pessoa: ordem.cn_pessoa, an_label: ordem.an_cliente })
-  }
-  return options
-})
-
 const formData = reactive<IFormOrdemServico>(ServiceOrderModel.createForm())
 
 const customerDetails = ref<TSaleCustomer | null>(null)
@@ -189,13 +178,19 @@ function alterarMarca(marca: string | null) {
   formData.an_marca = nome
 }
 
-const customerName = computed(
-  () =>
+const customerName = computed(() => {
+  const customer = customers.value.find(
+    (item) => String(item.cn_pessoa) === String(formData.cn_pessoa),
+  )
+  const order = ordemAtual.value
+  return (
     customerDetails.value?.an_nome ??
     customerDetails.value?.an_razao_social ??
-    ordemAtual.value?.an_cliente ??
-    '',
-)
+    customer?.an_nome ??
+    customer?.an_razao_social ??
+    (order && String(order.cn_pessoa) === String(formData.cn_pessoa) ? order.an_cliente : '')
+  )
+})
 const customerDocument = computed(() =>
   customerDetails.value?.ca_cpf
     ? maskCpf(customerDetails.value.ca_cpf)
@@ -217,20 +212,24 @@ watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, 
   onCleanup(() => {
     current = false
   })
-  const carregandoDetalhes = ordemAtual.value !== null
-  if (carregandoDetalhes) setLoading(true)
+  setLoading(true)
   try {
     const { dados } = await getOrderCustomer(id)
     if (current) customerDetails.value = dados
   } catch (error) {
     if (current) showError(normalizeError(error))
   } finally {
-    if (carregandoDetalhes) setLoading(false)
+    setLoading(false)
   }
 })
 
 function selectNewPerson(person: ICadPessoa) {
   if (!person.bo_sts_reg || !person.bo_categ_cliente) return
+  selectCustomer(person)
+  customerSearchVisible.value = false
+}
+
+function selectCustomer(person: IClienteOrdemServico) {
   if (
     !customers.value.some((customer) => String(customer.cn_pessoa) === String(person.cn_pessoa))
   ) {
@@ -238,6 +237,7 @@ function selectNewPerson(person: ICadPessoa) {
     customers.value = [...customers.value, { cn_pessoa, an_nome, an_razao_social }]
   }
   formData.cn_pessoa = person.cn_pessoa
+  delete formErrors.value.cn_pessoa
 }
 
 function selectClassification(item: IClassificacaoOrdemServico) {
@@ -479,6 +479,7 @@ async function onSubmit(values: IFormOrdemServico) {
 watch(
   [() => props.visible, () => props.order],
   async ([visible], _, onCleanup) => {
+    customerSearchVisible.value = false
     if (!visible) return
     let current = true
     onCleanup(() => {
@@ -551,8 +552,6 @@ watch(
     :style="{
       width: '96rem',
       maxWidth: '95vw',
-      height: 'min(70rem, calc(100dvh - 8px))',
-      minHeight: 'min(70rem, calc(100dvh - 8px))',
       maxHeight: 'calc(100dvh - 8px)',
     }"
   >
@@ -589,74 +588,57 @@ watch(
       <p v-if="ordemAtual?.an_motivo_cancelamento" class="text-sm text-red-700">
         Motivo do cancelamento: {{ ordemAtual.an_motivo_cancelamento }}
       </p>
-      <Fieldset legend="Dados do cliente">
-        <dl
-          class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
-          :class="{ 'opacity-50': !customerDetails }"
-          :aria-disabled="!customerDetails"
-        >
-          <div class="min-w-0">
-            <dt class="text-sm text-surface-500">Nome</dt>
-            <dd class="min-h-5 break-words">{{ customerName }}</dd>
-          </div>
-          <div class="min-w-0">
-            <dt class="text-sm text-surface-500">CPF ou CNPJ</dt>
-            <dd class="min-h-5 break-words">{{ customerDocument }}</dd>
-          </div>
-          <div class="min-w-0">
-            <dt class="text-sm text-surface-500">Telefone</dt>
-            <dd class="min-h-5 break-words">
-              {{ maskTelefone(customerDetails?.an_telefone ?? '') }}
-            </dd>
-          </div>
-          <div class="min-w-0">
-            <dt class="text-sm text-surface-500">E-mail</dt>
-            <dd class="min-h-5 break-words">{{ customerDetails?.an_email ?? '' }}</dd>
-          </div>
-          <div class="min-w-0 sm:col-span-2">
-            <dt class="text-sm text-surface-500">Endereço</dt>
-            <dd class="min-h-5 break-words">{{ customerAddress }}</dd>
-          </div>
-        </dl>
+      <Fieldset>
+        <template #legend>
+          <span class="flex items-center gap-2">
+            Dados do cliente
+            <Button
+              v-if="podeEditar"
+              type="button"
+              icon="pi pi-search"
+              size="small"
+              :pt="{ icon: { style: { fontSize: '1.2rem' } } }"
+              text
+              aria-label="Pesquisar cliente"
+              @click="customerSearchVisible = true"
+            />
+          </span>
+        </template>
+        <FieldForm name="cn_pessoa">
+          <dl
+            class="grid gap-x-3 gap-y-2 sm:grid-cols-2 lg:grid-cols-[1fr_0.8fr_1.5fr_0.9fr]"
+            :class="{ 'opacity-50': !customerDetails }"
+            :aria-disabled="!customerDetails"
+          >
+            <div class="min-w-0">
+              <dt class="text-sm text-surface-500">Nome</dt>
+              <dd class="min-h-5 break-words">{{ customerName }}</dd>
+            </div>
+            <div class="min-w-0">
+              <dt class="text-sm text-surface-500">CPF ou CNPJ</dt>
+              <dd class="min-h-5 break-words">{{ customerDocument }}</dd>
+            </div>
+            <div class="min-w-0">
+              <dt class="text-sm text-surface-500">E-mail</dt>
+              <dd class="min-h-5 break-words">{{ customerDetails?.an_email ?? '' }}</dd>
+            </div>
+            <div class="min-w-0">
+              <dt class="text-sm text-surface-500">Telefone</dt>
+              <dd class="min-h-5 break-words">
+                {{ maskTelefone(customerDetails?.an_telefone ?? '') }}
+              </dd>
+            </div>
+            <div class="col-span-full min-w-0">
+              <dt class="text-sm text-surface-500">Endereço</dt>
+              <dd class="min-h-5 break-words">{{ customerAddress }}</dd>
+            </div>
+          </dl>
+        </FieldForm>
       </Fieldset>
       <Fieldset legend="Dados gerais">
-        <div class="grid grid-cols-12 gap-x-4">
+        <div class="grid grid-cols-1 gap-x-4 pt-3 pb-2 sm:grid-cols-2 lg:grid-cols-[1.15fr_1.15fr_1fr_1fr]">
           <FieldForm
-            class="m-[4px] col-span-12 md:col-span-4"
-            name="cn_pessoa"
-            v-slot="{ invalid, field }"
-          >
-            <div class="flex items-start gap-2">
-              <FloatLabel variant="on" class="min-w-0 flex-1">
-                <Select
-                  :disabled="!podeEditar"
-                  inputId="ManutOrdemServicoDialog-cn_pessoa"
-                  v-model="formData.cn_pessoa"
-                  :name="field"
-                  :options="customerOptions"
-                  optionLabel="an_label"
-                  optionValue="cn_pessoa"
-                  :invalid="invalid"
-                  filter
-                  :filterFields="['an_label']"
-                  fluid
-                  emptyMessage="Nenhum cliente disponível."
-                  emptyFilterMessage="Nenhum cliente corresponde à pesquisa."
-                />
-                <label for="ManutOrdemServicoDialog-cn_pessoa">Cliente</label>
-              </FloatLabel>
-              <Button
-                v-if="podeEditar && canWrite('CADASTROS')"
-                type="button"
-                icon="pi pi-plus"
-                aria-label="Cadastrar pessoa"
-                title="Cadastrar pessoa"
-                @click="personDialogVisible = true"
-              />
-            </div>
-          </FieldForm>
-          <FieldForm
-            class="m-[4px] col-span-12 md:col-span-4"
+            class="m-[4px] min-w-0"
             name="cn_classificacao_os"
             v-slot="{ invalid, field }"
           >
@@ -686,7 +668,7 @@ watch(
               />
             </div>
           </FieldForm>
-          <FieldForm class="m-[4px] col-span-12 md:col-span-4" name="cn_responsaveis">
+          <FieldForm class="m-[4px] min-w-0" name="cn_responsaveis">
             <FloatLabel variant="on">
               <MultiSelect
                 :disabled="!podeEditar"
@@ -708,7 +690,7 @@ watch(
             </small>
           </FieldForm>
           <FieldForm
-            class="m-[4px] col-span-12 sm:col-span-6"
+            class="m-[4px] min-w-0"
             name="dt_entrada"
             v-slot="{ invalid }"
           >
@@ -730,7 +712,7 @@ watch(
             </FloatLabel>
           </FieldForm>
           <FieldForm
-            class="m-[4px] col-span-12 sm:col-span-6"
+            class="m-[4px] min-w-0"
             name="dt_previsao"
             v-slot="{ invalid }"
           >
@@ -755,7 +737,7 @@ watch(
         </div>
       </Fieldset>
       <Fieldset legend="Dados do veículo">
-        <div class="grid grid-cols-12 gap-x-4">
+        <div class="grid grid-cols-12 gap-x-4 pt-3 pb-2">
           <FieldForm class="m-[4px] col-span-12 sm:col-span-3" name="an_placa" v-slot="{ invalid }">
             <div class="flex gap-2">
               <FloatLabel variant="on" class="min-w-0 flex-1">
@@ -903,12 +885,13 @@ watch(
             <Tab value="observacoes">Observações</Tab>
             <Tab value="evidencias">Evidências</Tab>
           </TabList>
-          <TabPanels class="h-44">
+          <TabPanels>
             <TabPanel value="observacoes">
               <div class="grid grid-cols-12 gap-x-4">
                 <FieldForm
                   class="m-[4px] col-span-12 sm:col-span-6"
                   name="an_solicitacao"
+                  compact
                   v-slot="{ field }"
                 >
                   <FloatLabel variant="on">
@@ -929,6 +912,7 @@ watch(
                 <FieldForm
                   class="m-[4px] col-span-12 sm:col-span-6"
                   name="an_obs"
+                  compact
                   v-slot="{ field }"
                 >
                   <FloatLabel variant="on">
@@ -1066,6 +1050,13 @@ watch(
       />
     </template>
   </Dialog>
+  <PesquisaClienteDialog
+    v-model:visible="customerSearchVisible"
+    :allow-create="canWrite('CADASTROS')"
+    :load-customers="getOrderCustomers"
+    @selected="selectCustomer"
+    @create="personDialogVisible = true"
+  />
   <ManutPessoaDialog v-model:visible="personDialogVisible" @on-save="selectNewPerson" />
   <CadastroVeiculoDialog
     v-model:visible="marcaVeiculoVisible"

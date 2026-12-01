@@ -13,6 +13,11 @@ export interface IClienteOrdemServico {
   an_razao_social: string | null
 }
 
+export type TClientePesquisa = IClienteOrdemServico & {
+  ca_cpf: string | null
+  ca_cnpj: string | null
+}
+
 export interface IFormClassificacaoOrdemServico {
   an_descr: string
   ca_cor: string
