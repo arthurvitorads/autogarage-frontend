@@ -1,8 +1,9 @@
-export function currentMonthDates() {
+export function last30Days() {
   const today = new Date()
-  const year = today.getFullYear()
-  const month = today.getMonth()
-  return [new Date(year, month, 1), new Date(year, month + 1, 0)]
+  today.setHours(0, 0, 0, 0)
+  const start = new Date(today)
+  start.setDate(start.getDate() - 29)
+  return [start, today]
 }
 
 export function dateInterval(dates: (Date | null)[]) {

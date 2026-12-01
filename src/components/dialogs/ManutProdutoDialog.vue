@@ -4,6 +4,7 @@ import type { ICadCategoriaProduto } from '@/interface/pages/CategoriaProduto'
 import type { ICadMarca } from '@/interface/pages/Marca'
 import type { ICadUnidade } from '@/interface/pages/Unidade'
 import CampoValor from '@/components/field/CampoValor.vue'
+import EstoqueAtual from '@/components/field/EstoqueAtual.vue'
 import FloatLabel from 'primevue/floatlabel'
 import { ProductModel } from '@/models/product.model'
 import type { IFormPageRef } from '@/interface/util'
@@ -55,6 +56,7 @@ const {
   categoriasProduto: productCategories,
   marcasProduto: productBrands,
   unidadesProduto: productUnits,
+  units,
 } = storeToRefs(catalogStore)
 const { normalizeError, setLoading } = useUtilStore()
 const { loading } = storeToRefs(useUtilStore())
@@ -170,6 +172,7 @@ watch(
     const product = props.product
 
     Object.assign(formData, ProductModel.createForm())
+    if (!product) formData.ca_unidade = units.value.find((unit) => unit.bo_padrao)?.ca_sigla ?? ''
     if (product) {
       Object.assign(formData, {
         an_nome: product.an_nome,
@@ -190,6 +193,11 @@ watch(
   },
   { immediate: true },
 )
+watch(units, (records) => {
+  if (props.visible && !props.product && !formData.ca_unidade) {
+    formData.ca_unidade = records.find((unit) => unit.bo_padrao)?.ca_sigla ?? ''
+  }
+})
 </script>
 
 <template>
@@ -406,6 +414,16 @@ watch(
                   <label for="ManutProdutoDialog-qt_estoque_min">Etq. mínimo</label>
                 </FloatLabel>
               </FieldForm>
+              <div
+                v-if="!product && formData.qt_estoque !== null && formData.qt_estoque_min !== null"
+                class="col-span-12 text-sm"
+              >
+                <EstoqueAtual
+                  :quantity="formData.qt_estoque"
+                  :minimum="formData.qt_estoque_min"
+                  show-label
+                />
+              </div>
             </div>
           </TabPanel>
           <TabPanel value="observacao">

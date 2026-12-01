@@ -11,6 +11,7 @@ import GridEmptyMessage from '@/components/pages/GridEmptyMessage.vue'
 import Column from 'primevue/column'
 import Button from 'primevue/button'
 import InputText from 'primevue/inputtext'
+import Checkbox from 'primevue/checkbox'
 
 import FormPage from '@/components/pages/FormPage.vue'
 import config from '@/config/UnidadeDialogConfig.json'
@@ -42,6 +43,7 @@ function formDataDefault(): IFormUnidade {
   return {
     an_descr: '',
     ca_sigla: '',
+    bo_padrao: false,
   }
 }
 
@@ -51,7 +53,9 @@ function handleUnidade(unit: ICadUnidade | null) {
   selectedUnit.value = unit
   Object.assign(
     formData,
-    unit ? { an_descr: unit.an_descr, ca_sigla: unit.ca_sigla } : formDataDefault(),
+    unit
+      ? { an_descr: unit.an_descr, ca_sigla: unit.ca_sigla, bo_padrao: unit.bo_padrao }
+      : formDataDefault(),
   )
   formErrors.value = {}
   formKey.value++
@@ -74,6 +78,7 @@ async function onSubmit(values: IFormUnidade) {
       cn_unidade: selectedUnit.value?.cn_unidade,
       an_descr: description,
       ca_sigla: abbreviation,
+      bo_padrao: values.bo_padrao,
     })
     handleUnidade(saved)
     emit('saved', saved)
@@ -146,7 +151,7 @@ watch(
           </div>
           <FieldForm
             compact
-            class="m-[4px] col-span-12 min-w-0 sm:col-span-5"
+            class="m-[4px] col-span-12 min-w-0 sm:col-span-4"
             name="an_descr"
             v-slot="{ invalid, field }"
           >
@@ -164,7 +169,7 @@ watch(
           </FieldForm>
           <FieldForm
             compact
-            class="m-[4px] col-span-12 min-w-0 sm:col-span-4"
+            class="m-[4px] col-span-12 min-w-0 sm:col-span-3"
             name="ca_sigla"
             v-slot="{ invalid, field }"
           >
@@ -180,6 +185,10 @@ watch(
               <label for="UnidadeDialog-ca_sigla">Sigla</label>
             </FloatLabel>
           </FieldForm>
+          <div class="m-[4px] col-span-12 flex items-center gap-2 sm:col-span-2">
+            <Checkbox inputId="UnidadeDialog-bo_padrao" v-model="formData.bo_padrao" binary />
+            <label for="UnidadeDialog-bo_padrao">Padrão</label>
+          </div>
         </div>
       </div>
     </FormPage>
@@ -212,6 +221,9 @@ watch(
       />
       <Column field="an_descr" header="Descrição" />
       <Column field="ca_sigla" header="Sigla" />
+      <Column field="bo_padrao" header="Padrão">
+        <template #body="{ data }">{{ data.bo_padrao ? 'Sim' : 'Não' }}</template>
+      </Column>
     </DataTable>
     <template v-if="canWrite('CADASTROS')" #footer>
       <div class="flex w-full justify-end gap-2 border-t border-surface-200 pt-4">

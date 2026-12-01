@@ -7,6 +7,8 @@ export interface ICatalogItemOption {
   an_nome: string
   ca_unidade: string
   vl_preco: number
+  qt_estoque?: number
+  qt_estoque_min?: number
 }
 
 export function getCatalogItemOptions() {

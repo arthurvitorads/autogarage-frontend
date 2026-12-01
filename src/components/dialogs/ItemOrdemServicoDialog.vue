@@ -2,6 +2,7 @@
 import type { TItemOrdemServico } from '@/interface/tables'
 import type { IServiceOrderItemDialogProps } from '@/interface/pages/OrdemServicoPage'
 import CampoValor from '@/components/field/CampoValor.vue'
+import EstoqueAtual from '@/components/field/EstoqueAtual.vue'
 import FloatLabel from 'primevue/floatlabel'
 import { ServiceOrderItemModel } from '@/models/service-order-item.model'
 import type { IFormPageRef } from '@/interface/util'
@@ -276,7 +277,7 @@ watch(
     >
       <Fieldset legend="Dados do item">
         <div class="grid grid-cols-12 gap-x-4">
-          <FieldForm class="m-[4px] col-span-12" name="ca_tipo" label="Tipo">
+          <FieldForm class="m-[4px] col-span-12 sm:col-span-9" name="ca_tipo" label="Tipo">
             <SelectButton
               v-model="formData.ca_tipo"
               :options="itemTypes"
@@ -286,6 +287,16 @@ watch(
               @change="changeType"
             />
           </FieldForm>
+          <div
+            v-if="formData.ca_tipo === 'PRODUTO'"
+            class="m-[4px] col-span-12 text-sm sm:col-span-3 sm:self-center"
+          >
+            <EstoqueAtual
+              :quantity="selectedReference?.qt_estoque ?? 0"
+              :minimum="selectedReference?.qt_estoque_min ?? 0"
+              show-label
+            />
+          </div>
           <div v-if="formData.ca_tipo === 'PRODUTO'" class="m-[4px] col-span-12 sm:col-span-3">
             <FloatLabel variant="on">
               <InputText

@@ -4,7 +4,7 @@ import { ref, useTemplateRef } from 'vue'
 
 import InputText from 'primevue/inputtext'
 import Button from 'primevue/button'
-import Tag from 'primevue/tag'
+import EstoqueAtual from '@/components/field/EstoqueAtual.vue'
 
 import GridPage from '@/components/pages/GridPage.vue'
 import ManutProdutoDialog from '@/components/dialogs/ManutProdutoDialog.vue'
@@ -94,16 +94,7 @@ function onGridAction({ action, data }: { action: string; data: IAdmProduto }) {
           <template #cell-vl_custo="{ data }">{{ formatCurrency(data.vl_custo) }}</template>
           <template #cell-vl_venda="{ data }">{{ formatCurrency(data.vl_venda) }}</template>
           <template #cell-qt_estoque="{ data }">
-            <Tag
-              :value="formatQuantity(data.qt_estoque)"
-              :severity="
-                data.qt_estoque === 0
-                  ? 'danger'
-                  : data.qt_estoque_min > 0 && data.qt_estoque <= data.qt_estoque_min
-                    ? 'warn'
-                    : 'secondary'
-              "
-            />
+            <EstoqueAtual :quantity="data.qt_estoque" :minimum="data.qt_estoque_min" />
           </template>
           <template #cell-qt_estoque_min="{ data }">{{
             formatQuantity(data.qt_estoque_min)

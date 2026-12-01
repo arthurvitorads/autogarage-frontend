@@ -3,7 +3,6 @@ import type { ILinhaRelatorioOs } from '@/services/relatorio-os.service'
 import type { IAdmOrdemServico, IAdmVenda } from '@/interface/tables'
 import { statusVenda } from '@/services/faturamento.service'
 import {
-  calcularTotalOrdem,
   formatCurrencyOrdem as moeda,
   getStatusOrdem,
   mascararPlaca,
@@ -22,13 +21,13 @@ interface IDocumentoImpressao {
   titulo: string
   dados: readonly (readonly [string, string | number | null | undefined])[]
   itens: IItemImpressao[]
-  total: number
+  total?: number
   ajustes?: readonly (readonly [string, number])[]
   observacao?: string
   labelObservacao?: string
 }
 
-export function podeImprimirOrdem(ordem: IAdmOrdemServico) {
+export function podeImprimirOrdem(ordem: Pick<IAdmOrdemServico, 'ca_status' | 'dt_inicio'>) {
   return (
     ordem.ca_status === 'ABERTO' ||
     ordem.ca_status === 'EM_ANDAMENTO' ||
@@ -57,7 +56,6 @@ export async function imprimirOrdem(
         ['Responsáveis', ordem.an_responsavel],
       ],
       itens: ordem.itens,
-      total: calcularTotalOrdem(ordem.itens),
       observacao: ordem.an_solicitacao,
       labelObservacao: 'Solicitação do cliente',
     },
@@ -193,8 +191,7 @@ async function imprimir(dados: IDocumentoImpressao, usuario: string) {
         'Tipo',
         'Descrição',
         'Qtd.',
-        'Vl. unitário',
-        'Total',
+        ...(dados.total === undefined ? [] : ['Vl. unitário', 'Total']),
       ].entries()) {
         const coluna = adicionar(topo, 'th', rotulo)
         coluna.scope = 'col'
@@ -210,19 +207,23 @@ async function imprimir(dados: IDocumentoImpressao, usuario: string) {
           'td',
           item.qt_quantidade.toLocaleString('pt-BR', { maximumFractionDigits: 3 }),
         ).className = 'numero'
-        adicionar(linha, 'td', moeda(item.vl_unitario)).className = 'numero'
-        adicionar(linha, 'td', moeda(item.vl_total)).className = 'numero'
+        if (dados.total !== undefined) {
+          adicionar(linha, 'td', moeda(item.vl_unitario)).className = 'numero'
+          adicionar(linha, 'td', moeda(item.vl_total)).className = 'numero'
+        }
       }
     } else {
       adicionar(pagina.body, 'p', 'Nenhum item registrado.')
     }
 
-    const totais = adicionar(pagina.body, 'div')
-    totais.className = 'totais'
-    for (const [rotulo, valor] of dados.ajustes ?? []) {
-      if (valor) adicionar(totais, 'p', rotulo + ' ' + moeda(valor))
+    if (dados.total !== undefined) {
+      const totais = adicionar(pagina.body, 'div')
+      totais.className = 'totais'
+      for (const [rotulo, valor] of dados.ajustes ?? []) {
+        if (valor) adicionar(totais, 'p', rotulo + ' ' + moeda(valor))
+      }
+      adicionar(totais, 'strong', 'Total ' + moeda(dados.total))
     }
-    adicionar(totais, 'strong', 'Total ' + moeda(dados.total))
     if (dados.observacao?.trim()) {
       adicionar(pagina.body, 'h2', dados.labelObservacao)
       adicionar(pagina.body, 'p', dados.observacao).className = 'observacao'

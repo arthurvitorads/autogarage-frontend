@@ -7,7 +7,7 @@ import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import Tag from 'primevue/tag'
 import FiltroData from '@/components/field/FiltroData.vue'
-import { currentMonthDates, dateInterval } from '@/services/date-range.service'
+import { dateInterval, last30Days } from '@/services/date-range.service'
 import GridPage from '@/components/pages/GridPage.vue'
 import ManutVendaDialog from '@/components/dialogs/ManutVendaDialog.vue'
 import { useConfirmacao } from '@/composables/useConfirmacao'
@@ -39,7 +39,7 @@ const dates = ref<(Date | null)[]>(
     Number.isFinite(Date.parse(fim)) &&
     Date.parse(inicio) <= Date.parse(fim)
     ? [new Date(inicio), new Date(fim)]
-    : currentMonthDates(),
+    : last30Days(),
 )
 const periodoAplicado = ref(dateInterval(dates.value))
 const manutSaleVisible = ref(false)
@@ -104,7 +104,7 @@ function acaoVisivel(acao: string, venda: TLinhaVenda) {
   if (acao === 'details') return venda.ca_status !== 'ABERTA' || !canWrite('FATURAMENTO')
   if (!canWrite('FATURAMENTO')) return false
   if (venda.ca_status === 'ABERTA') return acao === 'bill' || acao === 'cancel'
-  return venda.ca_status === 'FATURADA' && acao === 'reverse'
+  return venda.ca_status === 'FATURADA' && (acao === 'reverse' || acao === 'cancel')
 }
 
 async function acaoGrid({ action, data }: { action: string; data: TLinhaVenda }) {

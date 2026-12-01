@@ -121,11 +121,7 @@ function escolherCliente(customer: TClientePesquisa) {
       @row-click="escolherCliente($event.data)"
     >
       <template #cell-nome="{ data }">
-        <button
-          type="button"
-          class="cursor-pointer text-left"
-          @click.stop="escolherCliente(data)"
-        >
+        <button type="button" class="cursor-pointer text-left" @click.stop="escolherCliente(data)">
           {{ data.nome }}
         </button>
       </template>

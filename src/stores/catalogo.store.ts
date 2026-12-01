@@ -105,6 +105,13 @@ export const useCatalogoStore = defineStore('catalogo', () => {
     const version = sessionVersion
     const { dados } = await requestSaveUnit(values)
     if (version === sessionVersion) {
+      if (dados.bo_padrao) {
+        units.value = units.value.map((unit) =>
+          unit.bo_padrao && unit.cn_unidade !== dados.cn_unidade
+            ? { ...unit, bo_padrao: false }
+            : unit,
+        )
+      }
       const index = units.value.findIndex((record) => record.cn_unidade === dados.cn_unidade)
       if (index === -1) units.value.push(dados)
       else units.value[index] = dados

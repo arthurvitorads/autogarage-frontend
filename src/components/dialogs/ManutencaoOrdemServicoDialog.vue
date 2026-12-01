@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useId, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
@@ -27,6 +27,7 @@ const { ordens } = storeToRefs(store)
 const { canWrite, normalizeError, setLoading } = useUtilStore()
 const { showError, showSuccess } = useAppToast()
 const confirmar = useConfirmacao()
+const tituloId = useId()
 const carregando = ref(false)
 const itemRemovendo = ref<TItemOrdemServico['cn_item'] | null>(null)
 const itemVisible = ref(false)
@@ -90,12 +91,23 @@ async function acaoItem({ action, data }: { action: string; data: TItemOrdemServ
 <template>
   <Dialog
     :visible="visible"
-    header="Itens da O.S."
+    :aria-labelledby="tituloId"
     modal
     contentClass="flex min-h-0 flex-1 flex-col gap-4"
     :style="{ width: '76rem', maxWidth: '95vw', height: 'min(45rem, 92dvh)' }"
     @update:visible="emit('update:visible', $event)"
   >
+    <template #header>
+      <div class="mr-2 flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
+        <span :id="tituloId" class="p-dialog-title">Manutenção da O.S.</span>
+        <slot
+          v-if="order"
+          name="acoes"
+          :order="order"
+          :busy="carregando || itemRemovendo !== null"
+        />
+      </div>
+    </template>
     <template v-if="order">
       <div
         class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-surface-200 p-3"

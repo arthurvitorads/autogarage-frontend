@@ -7,7 +7,7 @@ import Dialog from 'primevue/dialog'
 import FloatLabel from 'primevue/floatlabel'
 import MultiSelect from 'primevue/multiselect'
 import type { IAdmVenda } from '@/interface/tables'
-import { currentMonthDates, dateInterval } from '@/services/date-range.service'
+import { dateInterval, last30Days } from '@/services/date-range.service'
 import { statusVenda } from '@/services/faturamento.service'
 import { formatarDataRelatorio, imprimirRelatorio } from '@/services/impressao.service'
 import { formatCurrencyOrdem } from '@/services/ordem-servico.service'
@@ -23,9 +23,9 @@ const props = defineProps<{ visible: boolean; tipo: 'vendas' | 'ranking' }>()
 const emit = defineEmits<{ 'update:visible': [visible: boolean] }>()
 const utilStore = useUtilStore()
 const { showError, showWarn } = useAppToast()
-const periodo = ref<(Date | null)[] | null>(currentMonthDates())
-const status = ref<(IAdmVenda['ca_status'])[]>([])
-const cliente = ref<(string)[]>([])
+const periodo = ref<(Date | null)[] | null>(last30Days())
+const status = ref<IAdmVenda['ca_status'][]>([])
+const cliente = ref<string[]>([])
 const vinculo = ref<('com' | 'sem')[]>([])
 const mostrarTotais = ref(false)
 const tipoItem = ref<('PROD' | 'SERV')[]>([])
@@ -49,7 +49,7 @@ watch(
   () => props.visible,
   async (visible, _, onCleanup) => {
     if (!visible) return
-    periodo.value = currentMonthDates()
+    periodo.value = last30Days()
     status.value = []
     cliente.value = []
     vinculo.value = []
@@ -119,7 +119,13 @@ async function imprimir() {
         ]),
         [
           ['Período de faturamento', filtroPeriodo],
-          ['Tipo', tipos.filter(({ value }) => tipoItem.value.some((item) => item === value)).map(({ label }) => label).join(', ')],
+          [
+            'Tipo',
+            tipos
+              .filter(({ value }) => tipoItem.value.some((item) => item === value))
+              .map(({ label }) => label)
+              .join(', '),
+          ],
         ],
         usuario,
       )
@@ -128,7 +134,9 @@ async function imprimir() {
         ...intervalo,
         ...(status.value.length ? { ca_status: status.value } : {}),
         ...(cliente.value.length ? { cn_pessoa: cliente.value } : {}),
-        ...(vinculo.value.length ? { bo_com_ordem: vinculo.value.map((valor) => valor === 'com') } : {}),
+        ...(vinculo.value.length
+          ? { bo_com_ordem: vinculo.value.map((valor) => valor === 'com') }
+          : {}),
       })
       await imprimirRelatorio(
         titulo.value,
@@ -154,12 +162,27 @@ async function imprimir() {
         ]),
         [
           ['Período de inclusão', filtroPeriodo],
-          ['Status', statusVenda.filter(({ value }) => status.value.some((item) => item === value)).map(({ label }) => label).join(', ')],
+          [
+            'Status',
+            statusVenda
+              .filter(({ value }) => status.value.some((item) => item === value))
+              .map(({ label }) => label)
+              .join(', '),
+          ],
           [
             'Cliente',
-            clientes.value.filter(({ cn_pessoa }) => cliente.value.includes(cn_pessoa)).map(({ an_cliente }) => an_cliente).join(', '),
+            clientes.value
+              .filter(({ cn_pessoa }) => cliente.value.includes(cn_pessoa))
+              .map(({ an_cliente }) => an_cliente)
+              .join(', '),
           ],
-          ['Vínculo', vinculos.filter(({ value }) => vinculo.value.some((item) => item === value)).map(({ label }) => label).join(', ')],
+          [
+            'Vínculo',
+            vinculos
+              .filter(({ value }) => vinculo.value.some((item) => item === value))
+              .map(({ label }) => label)
+              .join(', '),
+          ],
         ],
         usuario,
         incluirTotais

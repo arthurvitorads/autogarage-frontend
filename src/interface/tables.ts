@@ -25,6 +25,7 @@ export type TCardOrdemServico = Pick<
   | 'an_modelo'
   | 'dt_entrada'
   | 'dt_previsao'
+  | 'dt_inicio'
   | 'cn_venda'
   | 'bo_pode_reabrir'
 > & { bo_tem_itens: boolean }

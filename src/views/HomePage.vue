@@ -9,12 +9,12 @@ import SelectButton from 'primevue/selectbutton'
 import { getResumoVendas } from '@/services/faturamento.service'
 import { formatCurrencyOrdem } from '@/services/ordem-servico.service'
 import FiltroData from '@/components/field/FiltroData.vue'
-import { currentMonthDates, dateInterval } from '@/services/date-range.service'
+import { dateInterval, last30Days } from '@/services/date-range.service'
 import { getOrdersPage } from '@/services/ordem-api.service'
 import { useAppToast } from '@/services/toast.service'
 import { useUtilStore } from '@/stores/util.store'
 
-const dates = ref<(Date | null)[]>(currentMonthDates())
+const dates = ref<(Date | null)[]>(last30Days())
 const selectedDates = computed(() => dateInterval(dates.value))
 const orderCounts = ref<number[]>([])
 const loading = ref(false)

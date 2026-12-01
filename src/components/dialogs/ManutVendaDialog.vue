@@ -3,6 +3,7 @@ import { computed, reactive, ref, useId, watch } from 'vue'
 import Button from 'primevue/button'
 import Dialog from 'primevue/dialog'
 import Fieldset from 'primevue/fieldset'
+import EstoqueAtual from '@/components/field/EstoqueAtual.vue'
 import FloatLabel from 'primevue/floatlabel'
 import InputText from 'primevue/inputtext'
 import CampoValor from '@/components/field/CampoValor.vue'
@@ -598,6 +599,20 @@ watch([() => props.visible, () => formData.cn_pessoa], async ([visible, id], _, 
             item.ca_tipo === 'PROD' ? 'Produto' : 'Serviço'
           }}</label>
         </FloatLabel>
+        <div
+          v-if="
+            item.ca_tipo === 'PROD' &&
+            referencia?.qt_estoque != null &&
+            referencia.qt_estoque_min != null
+          "
+          class="col-span-12 text-sm"
+        >
+          <EstoqueAtual
+            :quantity="referencia.qt_estoque"
+            :minimum="referencia.qt_estoque_min"
+            show-label
+          />
+        </div>
         <FloatLabel variant="on" class="col-span-12 sm:col-span-6">
           <InputNumber
             inputId="venda-item-quantidade"

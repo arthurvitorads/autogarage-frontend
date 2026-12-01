@@ -6,7 +6,7 @@ import Dialog from 'primevue/dialog'
 import FloatLabel from 'primevue/floatlabel'
 import MultiSelect from 'primevue/multiselect'
 import type { IDialogProps } from '@/interface/dialog'
-import { currentMonthDates, dateInterval } from '@/services/date-range.service'
+import { dateInterval, last30Days } from '@/services/date-range.service'
 import { getParametrosRelatorioOs, getRelatorioOs } from '@/services/relatorio-os.service'
 import { imprimirRelatorioOs } from '@/services/impressao.service'
 import { statusOrdens } from '@/services/ordem-servico.service'
@@ -18,7 +18,7 @@ const emit = defineEmits<{ 'update:visible': [visible: boolean] }>()
 const utilStore = useUtilStore()
 const { showError, showWarn } = useAppToast()
 const parametros = ref<Awaited<ReturnType<typeof getParametrosRelatorioOs>>['dados']>()
-const periodo = ref<(Date | null)[] | null>(currentMonthDates())
+const periodo = ref<(Date | null)[] | null>(last30Days())
 const status = ref<string[]>([])
 const cliente = ref<string[]>([])
 const marca = ref<string[]>([])
@@ -87,10 +87,19 @@ async function imprimir() {
       'Período',
       intervalo ? datas.map((data) => data?.toLocaleDateString('pt-BR')).join(' a ') : '',
     ],
-    ['Status', statusOrdens.filter((item) => status.value.includes(item.value)).map((item) => item.label).join(', ')],
+    [
+      'Status',
+      statusOrdens
+        .filter((item) => status.value.includes(item.value))
+        .map((item) => item.label)
+        .join(', '),
+    ],
     [
       'Cliente',
-      parametros.value?.clientes.filter((item) => cliente.value.includes(item.cn_pessoa)).map((item) => item.an_cliente).join(', ') ?? '',
+      parametros.value?.clientes
+        .filter((item) => cliente.value.includes(item.cn_pessoa))
+        .map((item) => item.an_cliente)
+        .join(', ') ?? '',
     ],
     ['Marca', marca.value.join(', ')],
     ['Modelo', modelo.value.join(', ')],

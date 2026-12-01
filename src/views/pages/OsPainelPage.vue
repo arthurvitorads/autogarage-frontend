@@ -11,9 +11,9 @@ import Menu from 'primevue/menu'
 import type { MenuItem } from 'primevue/menuitem'
 import GridEmptyMessage from '@/components/pages/GridEmptyMessage.vue'
 import FiltroData from '@/components/field/FiltroData.vue'
-import { currentMonthDates, dateInterval } from '@/services/date-range.service'
+import { dateInterval, last30Days } from '@/services/date-range.service'
 import MovimentarOrdemServicoDialog from '@/components/dialogs/MovimentarOrdemServicoDialog.vue'
-import ItensOrdemServicoDialog from '@/components/dialogs/ItensOrdemServicoDialog.vue'
+import ManutencaoOrdemServicoDialog from '@/components/dialogs/ManutencaoOrdemServicoDialog.vue'
 import ManutVendaDialog from '@/components/dialogs/ManutVendaDialog.vue'
 import { useConfirmacao } from '@/composables/useConfirmacao'
 import { useAppToast } from '@/services/toast.service'
@@ -33,16 +33,18 @@ import {
   ordemEncerrada as isOrderClosed,
   mascararPlaca,
 } from '@/services/ordem-servico.service'
+import { imprimirOrdem, podeImprimirOrdem } from '@/services/impressao.service'
 import { formatDateTime } from '@/services/util.service'
 import { useOrdemServicoStore as useServiceOrderStore } from '@/stores/ordem-servico.store'
 import { useUtilStore } from '@/stores/util.store'
 
 const router = useRouter()
-const { canWrite, normalizeError, setLoading } = useUtilStore()
+const utilStore = useUtilStore()
+const { canWrite, normalizeError, setLoading } = utilStore
 const { showError, showSuccess } = useAppToast()
 const confirmar = useConfirmacao()
 const { inicio: start, fim: end, status } = router.options.history.state
-const dates = ref<(Date | null)[]>(currentMonthDates())
+const dates = ref<(Date | null)[]>(last30Days())
 if (typeof start === 'string' && typeof end === 'string') {
   const inicio = new Date(start)
   const fim = new Date(end)
@@ -125,7 +127,7 @@ function pesquisar() {
 
 const manutOrderVisible = ref(false)
 const selectOrder = ref<IAdmOrdemServico | null>(null)
-const movementOrder = ref<TCardOrdemServico | null>(null)
+const movementOrder = ref<TOrdemMovimento | null>(null)
 const orderMovementVisible = ref(false)
 const ordemItens = ref<TCardOrdemServico | null>(null)
 const itensVisible = ref(false)
@@ -142,7 +144,9 @@ const menuAcoes = ref<InstanceType<typeof Menu> | null>(null)
 const itensMenu = ref<MenuItem[]>([])
 const cards = computed(() => orders.value.map((order) => ({ order, acoes: acoesDaOrdem(order) })))
 
-function acoesDaOrdem(order: TCardOrdemServico): IAcaoCard[] {
+type TOrdemMovimento = Pick<TCardOrdemServico, 'cn_ordem' | 'ca_status' | 'bo_pode_reabrir'>
+
+function acoesMovimento(order: TOrdemMovimento): IAcaoCard[] {
   const acoes: IAcaoCard[] = []
   if (canWrite('ORDEM_SERVICO')) {
     if (order.ca_status === 'ABERTO')
@@ -174,14 +178,19 @@ function acoesDaOrdem(order: TCardOrdemServico): IAcaoCard[] {
         execute: () => movimentarOrdem(order, 'REABRIR'),
       })
   }
+  return acoes
+}
+
+function acoesDaOrdem(order: TCardOrdemServico | IAdmOrdemServico): IAcaoCard[] {
+  const acoes = acoesMovimento(order)
   if (
     canWrite('FATURAMENTO') &&
     order.ca_status === 'FINALIZADO' &&
     !order.cn_venda &&
-    order.bo_tem_itens
+    ('bo_tem_itens' in order ? order.bo_tem_itens : order.itens.length > 0)
   )
     acoes.push({
-      label: 'Registrar venda',
+      label: 'Venda',
       icon: 'pi pi-shopping-cart',
       severity: 'success',
       execute: () => faturarOrdem(order),
@@ -192,7 +201,7 @@ function acoesDaOrdem(order: TCardOrdemServico): IAcaoCard[] {
 function abrirMenuAcoes(event: MouseEvent, order: TCardOrdemServico) {
   itensMenu.value = [
     { label: 'Detalhes', icon: 'pi pi-eye', command: () => editOrder(order) },
-    { label: 'Itens', icon: 'pi pi-list', command: () => abrirItens(order) },
+    { label: 'Manutenção da O.S.', icon: 'pi pi-list', command: () => abrirManutencao(order) },
   ]
   menuAcoes.value?.toggle(event)
 }
@@ -204,13 +213,16 @@ function newOrder() {
 
 let carregandoDetalhe = false
 
-async function carregarDetalhe(order: TCardOrdemServico, abrir: (dados: IAdmOrdemServico) => void) {
+async function carregarDetalhe(
+  order: Pick<TCardOrdemServico, 'cn_ordem'>,
+  abrir: (dados: IAdmOrdemServico) => void | Promise<void>,
+) {
   if (carregandoDetalhe) return
   carregandoDetalhe = true
   setLoading(true)
   try {
     const { dados } = await getOrder(order.cn_ordem)
-    abrir(dados)
+    await abrir(dados)
   } catch (error) {
     showError(normalizeError(error))
   } finally {
@@ -226,24 +238,43 @@ function editOrder(order: TCardOrdemServico) {
   })
 }
 
-function cancelarOrdem(order: TCardOrdemServico) {
+function imprimirCard(order: TCardOrdemServico) {
+  return carregarDetalhe(order, (dados) => {
+    const usuario =
+      utilStore.user?.an_nome || utilStore.user?.an_email || 'Usuário não identificado'
+    return imprimirOrdem(dados, usuario, getClassification(dados.cn_classificacao_os)?.an_descr)
+  })
+}
+
+function cancelarOrdem(order: TOrdemMovimento) {
   movementOrder.value = order
   orderMovementVisible.value = true
 }
 
-function abrirItens(order: TCardOrdemServico) {
+function abrirManutencao(order: TCardOrdemServico) {
   ordemItens.value = order
   itensVisible.value = true
 }
 
-function faturarOrdem(order: TCardOrdemServico) {
+function faturarOrdem(order: Pick<TCardOrdemServico, 'cn_ordem'>) {
   return carregarDetalhe(order, (dados) => {
     ordemVenda.value = dados
     vendaVisible.value = true
   })
 }
 
-async function movimentarOrdem(order: TCardOrdemServico, acao: TServiceOrderAction) {
+async function atualizarAposVenda() {
+  if (itensVisible.value && ordemItens.value) {
+    try {
+      await ordemStore.loadOrder(ordemItens.value.cn_ordem)
+    } catch (error) {
+      showError(normalizeError(error))
+    }
+  }
+  await load()
+}
+
+async function movimentarOrdem(order: TOrdemMovimento, acao: TServiceOrderAction) {
   if (movimentando.value || !(await confirmar())) return
   movimentando.value = true
   setLoading(true)
@@ -396,19 +427,37 @@ usePageLoad(async () => {
         :key="order.cn_ordem"
         class="flex flex-col gap-4 rounded-xl border border-surface-200 border-l-4 bg-white p-5 text-left cursor-pointer transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
         :style="{ borderLeftColor: getOrderStatus(order.ca_status).cor ?? '#64748b' }"
+        @click="abrirManutencao(order)"
       >
         <div class="flex flex-wrap items-start justify-between gap-2">
-          <span class="text-sm font-semibold text-surface-500"
-            >O.S. #{{ String(order.nm_numero).padStart(6, '0') }}</span
+          <button
+            type="button"
+            class="cursor-pointer text-sm font-semibold text-surface-500 hover:underline"
+            @click.stop="abrirManutencao(order)"
           >
-          <span
-            class="max-w-full rounded-full px-3 py-1 text-xs font-semibold break-words"
-            :style="{
-              backgroundColor: getOrderStatus(order.ca_status).cor ?? '#64748b',
-              color: statusTextColor(getOrderStatus(order.ca_status).cor ?? '#64748b'),
-            }"
-            >{{ getOrderStatus(order.ca_status).label }}</span
-          >
+            O.S. #{{ String(order.nm_numero).padStart(6, '0') }}
+          </button>
+          <div class="flex items-center gap-2">
+            <span
+              class="max-w-full rounded-full px-3 py-1 text-xs font-semibold break-words"
+              :style="{
+                backgroundColor: getOrderStatus(order.ca_status).cor ?? '#64748b',
+                color: statusTextColor(getOrderStatus(order.ca_status).cor ?? '#64748b'),
+              }"
+              >{{ getOrderStatus(order.ca_status).label }}</span
+            >
+            <Button
+              v-if="podeImprimirOrdem(order)"
+              type="button"
+              icon="pi pi-print"
+              size="small"
+              text
+              severity="secondary"
+              aria-label="Imprimir O.S."
+              title="Imprimir O.S."
+              @click.stop="imprimirCard(order)"
+            />
+          </div>
         </div>
         <div class="text-sm text-surface-500">
           <p>{{ getClassification(order.cn_classificacao_os)?.an_descr || 'Sem classificação' }}</p>
@@ -443,7 +492,7 @@ usePageLoad(async () => {
             outlined
             aria-haspopup="menu"
             aria-controls="os-menu-acoes"
-            @click="abrirMenuAcoes($event, order)"
+            @click.stop="abrirMenuAcoes($event, order)"
           />
           <div v-if="acoes.length" class="ml-auto flex flex-wrap justify-end gap-2">
             <Button
@@ -453,7 +502,7 @@ usePageLoad(async () => {
               :icon="acao.icon"
               :severity="acao.severity"
               :disabled="movimentando"
-              @click="acao.execute()"
+              @click.stop="acao.execute()"
             />
           </div>
         </div>
@@ -478,6 +527,24 @@ usePageLoad(async () => {
     action="CANCELAR"
     @saved="load"
   />
-  <ItensOrdemServicoDialog v-model:visible="itensVisible" :order="ordemItens" @saved="load" />
-  <ManutVendaDialog v-model:visible="vendaVisible" :order="ordemVenda" @saved="load" />
+  <ManutencaoOrdemServicoDialog v-model:visible="itensVisible" :order="ordemItens" @saved="load">
+    <template #acoes="{ order, busy }">
+      <div v-if="acoesDaOrdem(order).length" class="flex flex-wrap justify-end gap-2">
+        <Button
+          v-for="acao in acoesDaOrdem(order)"
+          :key="acao.label"
+          :label="acao.label"
+          :icon="acao.icon"
+          :severity="acao.severity"
+          :disabled="busy || movimentando"
+          @click="acao.execute()"
+        />
+      </div>
+    </template>
+  </ManutencaoOrdemServicoDialog>
+  <ManutVendaDialog
+    v-model:visible="vendaVisible"
+    :order="ordemVenda"
+    @saved="atualizarAposVenda"
+  />
 </template>

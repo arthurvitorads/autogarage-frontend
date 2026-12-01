@@ -63,7 +63,6 @@ import {
   validarDadosOrdem as validateOrderData,
 } from '@/services/ordem-servico.service'
 import { useAppToast } from '@/services/toast.service'
-import { imprimirOrdem, podeImprimirOrdem } from '@/services/impressao.service'
 import { useUtilStore } from '@/stores/util.store'
 import { useOrdemServicoStore as useServiceOrderStore } from '@/stores/ordem-servico.store'
 
@@ -91,23 +90,8 @@ const classificationDialogVisible = ref(false)
 const marcaVeiculoVisible = ref(false)
 const modeloVeiculoVisible = ref(false)
 const ordemAtual = ref<IAdmOrdemServico | null>(null)
-const podeImprimir = computed(() => !!ordemAtual.value && podeImprimirOrdem(ordemAtual.value))
 const tituloId = useId()
 
-async function imprimir() {
-  const ordem = ordemAtual.value
-  if (!ordem) return
-  const classificacao = classifications.value.find(
-    (item) => item.cn_classificacao_os === ordem.cn_classificacao_os,
-  )
-  try {
-    const usuario =
-      utilStore.user?.an_nome || utilStore.user?.an_email || 'Usuário não identificado'
-    await imprimirOrdem(ordem, usuario, classificacao?.an_descr)
-  } catch (error) {
-    showError(normalizeError(error))
-  }
-}
 const podeEditar = computed(
   () =>
     canWrite('ORDEM_SERVICO') &&
@@ -294,7 +278,8 @@ async function prepararImagem(file: File) {
     contexto.drawImage(imagem, 0, 0, canvas.width, canvas.height)
 
     const dataUrl = canvas.toDataURL('image/webp', 0.85)
-    const [, ca_mime, an_imagem_base64] = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(dataUrl) ?? []
+    const [, ca_mime, an_imagem_base64] =
+      /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(dataUrl) ?? []
     if (!ca_mime || !an_imagem_base64 || an_imagem_base64.length > 4 * Math.ceil(evidenceSize / 3))
       throw new Error('Não foi possível converter a imagem para uma evidência de até 1 MB.')
 
@@ -560,16 +545,6 @@ watch(
         <span :id="tituloId" class="p-dialog-title">
           {{ ordemAtual ? (podeEditar ? 'Editar O.S.' : 'Detalhes da O.S.') : 'Nova O.S.' }}
         </span>
-        <Button
-          v-if="podeImprimir"
-          type="button"
-          label="Imprimir"
-          icon="pi pi-print"
-          size="small"
-          severity="secondary"
-          outlined
-          @click="imprimir"
-        />
       </div>
     </template>
     <FormPage
@@ -636,12 +611,10 @@ watch(
         </FieldForm>
       </Fieldset>
       <Fieldset legend="Dados gerais">
-        <div class="grid grid-cols-1 gap-x-4 pt-3 pb-2 sm:grid-cols-2 lg:grid-cols-[1.15fr_1.15fr_1fr_1fr]">
-          <FieldForm
-            class="m-[4px] min-w-0"
-            name="cn_classificacao_os"
-            v-slot="{ invalid, field }"
-          >
+        <div
+          class="grid grid-cols-1 gap-x-4 pt-3 pb-2 sm:grid-cols-2 lg:grid-cols-[1.15fr_1.15fr_1fr_1fr]"
+        >
+          <FieldForm class="m-[4px] min-w-0" name="cn_classificacao_os" v-slot="{ invalid, field }">
             <div class="flex items-start gap-2">
               <FloatLabel variant="on" class="min-w-0 flex-1">
                 <Select
@@ -689,11 +662,7 @@ watch(
               Responsável registrado: {{ responsavelLegado }}
             </small>
           </FieldForm>
-          <FieldForm
-            class="m-[4px] min-w-0"
-            name="dt_entrada"
-            v-slot="{ invalid }"
-          >
+          <FieldForm class="m-[4px] min-w-0" name="dt_entrada" v-slot="{ invalid }">
             <FloatLabel variant="on">
               <DatePicker
                 :disabled="!podeEditar"
@@ -711,11 +680,7 @@ watch(
               <label for="ManutOrdemServicoDialog-dt_entrada">Entrada</label>
             </FloatLabel>
           </FieldForm>
-          <FieldForm
-            class="m-[4px] min-w-0"
-            name="dt_previsao"
-            v-slot="{ invalid }"
-          >
+          <FieldForm class="m-[4px] min-w-0" name="dt_previsao" v-slot="{ invalid }">
             <FloatLabel variant="on">
               <DatePicker
                 :disabled="!podeEditar"
